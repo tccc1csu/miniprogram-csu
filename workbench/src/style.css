@@ -26,3 +26,4 @@
 .task-note{border-top:1px solid var(--border,#e5e7e6);margin-top:14px;padding-top:12px}.task-note h3{margin:0 0 8px}.report-note{display:block;min-width:10rem;max-width:24rem;white-space:pre-wrap;overflow-wrap:anywhere}.rotation-list{margin-bottom:0}
 
 .task-facts>summary{cursor:pointer;font-size:16px;font-weight:650;padding:4px 0}.task-facts[open]>summary{margin-bottom:20px}.article-import-tools{padding:16px;border-bottom:1px solid #e5e9ef;margin-bottom:20px}
+.article-import-help{padding:16px;background:#f3f7fa;border:1px solid #dce7ed;border-radius:8px}.article-import-help p{margin:8px 0 12px;font-size:14px;line-height:1.7;color:#4b606b}.article-import-help .btn{margin:0 8px 8px 0}

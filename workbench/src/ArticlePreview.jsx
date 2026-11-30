@@ -4,6 +4,19 @@ import {ActionForm,Btn,api,setBody} from './App.jsx';
 
 export const reviewLabels={editorial:'采编内容审核',internal:'部长内审',teacher1:'老师一审',teacher2:'老师二审'};
 
+function ArticleImportHelp({url,onPaste}){
+ let original;
+ try{const parsed=new URL(url);if(parsed.protocol==='https:'&&parsed.hostname==='mp.weixin.qq.com'&&!parsed.port&&!parsed.username&&!parsed.password&&
+  (parsed.pathname==='/s'||/^\/s\/[A-Za-z0-9_-]+$/.test(parsed.pathname)))original=parsed.href;}catch{}
+ if(!original)return null;
+ return <div className="article-import-help">
+  <strong>打开原文，复制正文也能导入</strong>
+  <p>{onPaste?'在原文页完成微信验证，选中需要的正文并复制，再回到下方「稿件正文」粘贴。系统会保留可用的图片和排版，提交后即可在本站审阅和批注。':'请由交稿人打开原文完成微信验证，复制正文，再在「提交稿件」窗口粘贴或导入 HTML，保存新版本后即可在本站审阅和批注。'}</p>
+  <a className="btn" href={original} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">打开公众号原文</a>
+  {onPaste&&<Btn type="button" onClick={onPaste}>转到正文粘贴</Btn>}
+ </div>;
+}
+
 function rangeFromOffsets(root,start,end){
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  let offset=0,first,last;
@@ -82,7 +95,7 @@ export function ArticlePreview({version,annotations=[],canAnnotate,taskId,onSave
 
  if(!version.body&&!version.preview_html&&!canRead)return null;
  return <div className="article-review">
-  <div className="article-page">{canRead&&<div className="article-import-tools"><Btn type="button" disabled={reading||comments.length>0} onClick={read}>{reading?'正在读取…':'读取公众号正文到本站'}</Btn><p className="subtle">微信验证或过期链接可能无法读取，可由交稿人粘贴正文或导入 HTML。</p>{readError&&<p className="error" role="alert">{readError}</p>}</div>}
+  <div className="article-page">{canRead&&<div className="article-import-tools"><Btn type="button" disabled={reading||comments.length>0} onClick={read}>{reading?'正在读取…':'读取公众号正文到本站'}</Btn><p className="subtle">微信验证或过期链接可能无法读取，可由交稿人粘贴正文或导入 HTML。</p>{readError&&<><p className="error" role="alert">{readError}</p><ArticleImportHelp url={link}/></>}</div>}
    {version.preview_html
     ?<div ref={content} className="article-copy rich" dangerouslySetInnerHTML={{__html:version.preview_html}}/>
     :<div ref={content} className="article-copy">{version.body}</div>}
@@ -112,8 +125,9 @@ export function ArticlePreview({version,annotations=[],canAnnotate,taskId,onSave
 export function ManuscriptFields({initialBody='',initialPreview='',initialHtml='',source=false}){
  const [body,setBodyText]=useState(initialBody);
  const [html,setHtml]=useState(initialHtml);
+ const bodyField=useRef(null);const [readError,setReadError]=useState('');
  const [fileError,setFileError]=useState('');const [preview,setPreview]=useState(initialPreview),[reading,setReading]=useState(false);const readLock=useRef(false);
- async function read(){if(readLock.current)return;readLock.current=true;setReading(true);setFileError('');try{const article=await api('/articles/import',setBody('POST',{url:preview||body.trim()}));setHtml(article.previewHtml);setBodyText(article.body);setPreview(article.url);}catch(error){setFileError(error.message);}finally{readLock.current=false;setReading(false);}}
+ async function read(){if(readLock.current)return;readLock.current=true;setReading(true);setReadError('');setFileError('');try{const article=await api('/articles/import',setBody('POST',{url:preview||body.trim()}));setHtml(article.previewHtml);setBodyText(article.body);setPreview(article.url);}catch(error){setReadError(error.message);}finally{readLock.current=false;setReading(false);}}
 
  function extract(value){
   const template=document.createElement('template');
@@ -121,9 +135,10 @@ export function ManuscriptFields({initialBody='',initialPreview='',initialHtml='
   return template.content.querySelector('#js_content')?.innerHTML??template.innerHTML;
  }
  return <>
-  <label>公众号文章链接<input type="url" name="preview" value={preview} onChange={e=>setPreview(e.target.value)} placeholder="粘贴公众号链接后读取正文"/></label><Btn type="button" disabled={reading} onClick={read}>{reading?'正在读取…':'读取文章正文'}</Btn>
+  <label>公众号文章链接<input type="url" name="preview" value={preview} onChange={e=>{setPreview(e.target.value);setReadError('');}} placeholder="粘贴公众号链接后读取正文"/></label><Btn type="button" disabled={reading} onClick={read}>{reading?'正在读取…':'读取文章正文'}</Btn>
+  {readError&&<><p className="error" role="alert">{readError}</p><ArticleImportHelp url={preview||body.trim()} onPaste={()=>bodyField.current?.focus()}/></>}
   <label>{source?'供稿正文':'稿件正文'}
-   <textarea name="body" rows="7" maxLength={100000} value={body} placeholder="可直接粘贴公众号网页中选中的正文"
+   <textarea ref={bodyField} name="body" rows="7" maxLength={100000} value={body} placeholder="可直接粘贴公众号网页中选中的正文"
     onChange={e=>{setBodyText(e.target.value);setHtml('');}}
     onPaste={e=>{
      const rich=e.clipboardData.getData('text/html');
@@ -131,6 +146,7 @@ export function ManuscriptFields({initialBody='',initialPreview='',initialHtml='
      e.preventDefault();
      setHtml(extract(rich));
      setBodyText(e.clipboardData.getData('text/plain').slice(0,100000));
+     setReadError('');setFileError('');
     }}/></label>
   <label>导入文章 HTML<input type="file" accept=".html,.htm,text/html" onChange={async e=>{
    const file=e.currentTarget.files[0];

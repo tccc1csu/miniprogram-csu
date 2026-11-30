@@ -42,6 +42,30 @@ test('公众号白名单、跳转重验、大小限制与清洗',async()=>{
  await assert.rejects(importArticle('https://mp.weixin.qq.com/s/a',{fetcher:async()=>new Response('x'.repeat(2100000),{headers:{'content-type':'text/html'}})}));
  assert.throws(()=>parseArticle('<p>需要验证</p>','https://mp.weixin.qq.com/s/a'));
 });
+test('公众号查询参数链接可读取，微信验证跳转不误报输入格式且不请求验证页',async()=>{
+ const url='https://mp.weixin.qq.com/s?__biz=fixture&tempkey=test-preview&chksm=fixture';
+ assert.equal(articleUrl(url),url);
+ const imported=await importArticle(url,{fetcher:async requested=>{
+  assert.equal(requested,url);return new Response(article,{headers:{'content-type':'text/html'}});
+ }});
+ assert.match(imported.body,/正文测试/);
+ let requests=0;
+ await assert.rejects(importArticle(url,{fetcher:async()=>{
+  requests++;return new Response(null,{status:302,headers:{location:'/mp/wappoc_appmsgcaptcha?poc_token=fixture'}});
+ }}),error=>error.status===422&&error.code==='ARTICLE_WECHAT_VERIFICATION'&&/微信.*验证/.test(error.message)&&!/仅支持/.test(error.message));
+ assert.equal(requests,1,'verification page must not be requested');
+ assert.throws(()=>parseArticle('<html><h1>环境异常</h1><p>请完成安全验证</p></html>',url),error=>error.code==='ARTICLE_WECHAT_VERIFICATION');
+ assert.throws(()=>parseArticle('<html><p>预览链接已过期</p></html>',url),error=>error.code==='ARTICLE_LINK_EXPIRED');
+ const redirected=await importArticle(url,{fetcher:async requested=>requested===url
+  ?new Response(null,{status:302,headers:{location:'/s/readable-article'}})
+  :new Response(article,{headers:{'content-type':'text/html'}})});
+ assert.equal(redirected.url,'https://mp.weixin.qq.com/s/readable-article');
+ let unsafeRequests=0;
+ await assert.rejects(importArticle(url,{fetcher:async()=>{
+  unsafeRequests++;return new Response(null,{status:302,headers:{location:'https://evil.test/mp/wappoc_appmsgcaptcha'}});
+ }}),error=>error.code==='ARTICLE_UNSAFE_REDIRECT');
+ assert.equal(unsafeRequests,1,'untrusted redirect must not be fetched');
+});
 test('已有链接版读取为正文，批注存在时禁止替换',async()=>{
  const task=await call('teacher','post','/tasks',publication(),201);
  await call('minister','post',`/tasks/${task.id}/assign`,{assigneeId:'member',reviewerIds:['minister','minister2']});

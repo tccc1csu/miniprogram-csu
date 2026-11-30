@@ -13,13 +13,16 @@ const db=await openDatabase({memory:true,url:null});
 let server,browser;
 try{
  await seed(db);
- const app=createApp(db,{uploadDir:path.join(data,'uploads'),articleFetcher:async()=>new Response('<div id="js_content"><h2>公众号读取验收</h2><p>这是从受控测试页面读取的文章正文。</p></div>',{headers:{'content-type':'text/html'}})});
+ const app=createApp(db,{uploadDir:path.join(data,'uploads'),articleFetcher:async url=>new URL(url).searchParams.has('tempkey')
+  ?new Response(null,{status:302,headers:{location:'/mp/wappoc_appmsgcaptcha?poc_token=fixture'}})
+  :new Response('<div id="js_content"><h2>公众号读取验收</h2><p>这是从受控测试页面读取的文章正文。</p></div>',{headers:{'content-type':'text/html'}})});
  server=await new Promise((resolve,reject)=>{const listener=app.listen(0,'127.0.0.1',()=>resolve(listener));listener.on('error',reject);});
  const address='http://127.0.0.1:'+server.address().port;
  const edge='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
  browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE||(existsSync(edge)?edge:undefined)});
  await mkdir('artifacts',{recursive:true});
  const context=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
+ await context.route('https://mmbiz.qpic.cn/fixture.png',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a26kAAAAASUVORK5CYII=','base64')}));
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const title='浏览器验收 · 校运会推文';
  const wait=locator=>locator.waitFor({state:'visible',timeout:10000});
@@ -54,8 +57,40 @@ try{
  await page.getByRole('button',{name:'读取文章正文',exact:true}).click();
  await wait(page.getByText('已载入富文本。编辑正文会改用纯文本预览。'));
  assert.match(await page.getByRole('dialog').locator('textarea[name="body"]').inputValue(),/文章正文/);
+ // Match the real preview-link failure: WeChat redirects /s?... to its
+ // verification page. Keep the existing body and exercise the paste route.
+ const temporary='https://mp.weixin.qq.com/s?__biz=fixture&tempkey=preview-test&chksm=fixture';
+ await page.getByLabel('公众号文章链接').fill(temporary);
+ const bodyInput=page.getByRole('dialog').locator('textarea[name="body"]');
+ const existingBody=await bodyInput.inputValue();
+ // Honor the article endpoint's per-user cooldown between separate reads.
+ await new Promise(resolve=>setTimeout(resolve,3100));
+ await page.getByRole('button',{name:'读取文章正文',exact:true}).click();
+ await wait(page.getByRole('alert').filter({hasText:'微信要求安全验证'}));
+ assert.equal(await bodyInput.inputValue(),existingBody,'failed import cleared existing manuscript');
+ const original=page.getByRole('link',{name:'打开公众号原文',exact:true});assert.equal(await original.getAttribute('href'),temporary);
+ await page.getByRole('button',{name:'转到正文粘贴',exact:true}).click();
+ assert.equal(await bodyInput.evaluate(el=>el===document.activeElement),true);
+ await page.screenshot({path:'artifacts/article-verification-help.png',fullPage:true});
+ await bodyInput.evaluate(element=>{
+  const clipboardData=new DataTransfer();
+  clipboardData.setData('text/html','<div id="js_content"><h2>公众号读取验收</h2><p>从原文复制导入的正文。</p><img data-src="https://mmbiz.qpic.cn/fixture.png"><script>window.unsafeArticle=true</script></div>');
+  clipboardData.setData('text/plain','公众号读取验收从原文复制导入的正文。');
+  element.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
+ });
  await page.getByRole('button',{name:'提交内审'}).click();await wait(page.locator('.article-copy'));
  assert.match(await page.locator('.article-copy').innerText(),/公众号读取验收/);
+ assert.match(await page.locator('.article-copy').innerText(),/从原文复制导入的正文/);
+ assert.equal(await page.locator('.article-copy script').count(),0);
+ assert.equal(await page.locator('.article-copy img').getAttribute('src'),'https://mmbiz.qpic.cn/fixture.png');
+ assert.equal(await page.evaluate(()=>window.unsafeArticle),undefined);
+ await signIn('运营部长',teacherRoute);
+ await page.locator('.article-copy').evaluate(element=>{
+  const range=document.createRange();range.selectNodeContents(element.querySelector('h2'));
+  window.getSelection().removeAllRanges();window.getSelection().addRange(range);
+ });
+ await page.getByRole('button',{name:'添加批注'}).click();await page.getByLabel('批注意见').fill('复制导入后仍可审阅');
+ await page.getByRole('button',{name:'保存批注'}).click();await wait(page.getByRole('button',{name:/复制导入后仍可审阅/}));
  const info=page.locator('details').filter({has:page.locator('summary').filter({hasText:'任务信息与备注'})});
  assert.equal(await info.getAttribute('open'),null,'task metadata must start collapsed');
  assert.ok(await page.locator('.article-copy').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('details'))&Node.DOCUMENT_POSITION_FOLLOWING)));
