@@ -25,7 +25,7 @@ def export_pdf(svg, output, font, bold_font):
     pdf = canvas.Canvas(str(output), pagesize=(drawing.width, drawing.height), pageCompression=1, invariant=1)
     pdf.setTitle('青年传媒中心工作台 · 完整数据库关系图')
     pdf.setAuthor('青年传媒中心工作台')
-    pdf.setSubject('38 business tables, 214 columns, 79 foreign keys; generated from runtime migrations')
+    pdf.setSubject('39 business tables, 220 columns, 80 foreign keys; generated from runtime migrations')
     renderPDF.draw(drawing, pdf, 0, 0)
     pdf.showPage()
     pdf.save()

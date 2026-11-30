@@ -9,7 +9,7 @@ Page({
     assigneeIndex: 0, teacher1Index: 0, teacher2Index: 0,
     selectedReviewerIds: [], selectedFileIds: [], pendingFiles: [],
     form: { body: '', reason: '', url: '', reportNote: '', assigneeId: '', remember: false, rememberReviewers: false, teacherIds: [] },
-    error: '', loading: true, busy: false, publicOnly: false
+    error: '', loading: true, busy: false, publicOnly: false, infoOpen: false, previewHtml: '', previewBody: '', previewUrl: ''
   },
   onLoad(query) { this.setData({ id: query.id || '' }); },
   onShow() { if (this.data.id) this.refresh(); },
@@ -38,7 +38,7 @@ Page({
       const reviewers = reviewerCandidates.map(person => ({ ...person, checked: selectedReviewerIds.includes(person.id) }));
       this.setData({
         user, detail, task: model.task(task), publicOnly: false,
-        versions: detail.versions || [], reviews: detail.reviews || [], events: (detail.events || []).map(item=>({...item,created_at:model.date(item.created_at)})),
+        versions: (detail.versions || []).map(v=>({...v,canRead:!task.archive_id&&!v.preview_html&&/^https:\/\/mp\.weixin\.qq\.com\/s(?:[/?]|$)/.test(v.preview_url||v.body?.trim()||'')})), reviews: detail.reviews || [], events: (detail.events || []).map(item=>({...item,created_at:model.date(item.created_at)})),
         files: (detail.files || []).map(file => ({ ...file, selected: false })), annotations: (detail.annotations || []).map(item=>({...item,created_at:model.date(item.created_at)})), registrations: (detail.registrations || []).map(item=>({...item,created_at:model.date(item.created_at)})),
         contributions: detail.contributions || [], lines: detail.lines || [], linked: detail.linked || [], linkedFiles: detail.linkedFiles || [], booking: detail.booking || null, entry: detail.entry ? {...detail.entry,hours:(detail.contributions || []).filter(c=>c.kind==='entry').reduce((sum,c)=>sum+c.effective_units/10000,0)} : null,
         people, teachers, assignees, reviewers, selectedReviewerIds,
@@ -46,6 +46,7 @@ Page({
         teacher1Index, teacher2Index,
         capabilities: model.capabilities(user, task),
         'form.reportNote': task.report_note || '',
+        'form.previewUrl': this.data.form.previewUrl||task.source_url||'',
         'form.assigneeId': task.assignee_id || assignees[0]?.id || '',
         'form.teacherIds': [task.teacher1_id || '', task.teacher2_id || '']
       });
@@ -54,7 +55,10 @@ Page({
     finally { this.setData({ loading: false }); }
   },
 
-  input(event) { this.setData({ ['form.' + event.currentTarget.dataset.field]: event.detail.value }); },
+  toggleInfo(){this.setData({infoOpen:!this.data.infoOpen});},
+  async readArticle(){await this.run(async()=>{const result=await api.request('/articles/import','POST',{url:this.data.form.previewUrl||this.data.form.body.trim()});this.setData({previewHtml:result.previewHtml,previewBody:result.body,previewUrl:result.url,'form.body':result.body,'form.previewUrl':result.url});});},
+  async readVersion(event){await this.run(()=>api.request('/tasks/'+this.data.id+'/preview','POST',{versionId:event.currentTarget.dataset.id}));},
+  input(event) { if(event.currentTarget.dataset.field==='body')this.setData({previewHtml:'',previewBody:''});this.setData({ ['form.' + event.currentTarget.dataset.field]: event.detail.value }); },
   pickAssignee(event) {
     const index = Number(event.detail.value);
     this.setData({ assigneeIndex: index, 'form.assigneeId': this.data.assignees[index]?.id || '' });
@@ -91,17 +95,17 @@ Page({
     if (!this.data.form.body.trim() && !this.data.pendingFiles.length && !this.data.selectedFileIds.length) return this.setData({ error: '请填写成果说明或选择附件' });
     await this.run(async () => {
       const fileIds = await this.uploadPending();
-      if (this.data.task.kind === 'publication') await api.request('/tasks/' + this.data.id + '/versions', 'POST', { body: this.data.form.body.trim(), fileIds });
-      else await api.request('/tasks/' + this.data.id + '/actions/submit', 'POST', { body: this.data.form.body.trim(), fileIds });
-      this.setData({ 'form.body': '', pendingFiles: [], selectedFileIds: [] });
+      if (this.data.task.kind === 'publication') await api.request('/tasks/' + this.data.id + '/versions', 'POST', { body: this.data.form.body.trim(), previewUrl:this.data.form.previewUrl||'', previewHtml:this.data.previewBody===this.data.form.body?this.data.previewHtml:'', fileIds });
+      else await api.request('/tasks/' + this.data.id + '/actions/submit', 'POST', { body: this.data.form.body.trim(), previewUrl:this.data.form.previewUrl||'', previewHtml:this.data.previewBody===this.data.form.body?this.data.previewHtml:'', fileIds });
+      this.setData({ 'form.body': '', previewHtml:'',previewBody:'','form.previewUrl':'',pendingFiles: [], selectedFileIds: [] });
     });
   },
   async submitSource() {
     if (!this.data.form.body.trim() && !this.data.pendingFiles.length && !this.data.selectedFileIds.length) return this.setData({ error: '请填写供稿内容或选择附件' });
     await this.run(async () => {
       const fileIds = await this.uploadPending();
-      await api.request('/tasks/' + this.data.id + '/source', 'POST', { body: this.data.form.body.trim(), fileIds });
-      this.setData({ 'form.body': '', pendingFiles: [], selectedFileIds: [] });
+      await api.request('/tasks/' + this.data.id + '/source', 'POST', { body: this.data.form.body.trim(), previewUrl:this.data.form.previewUrl||'', previewHtml:this.data.previewBody===this.data.form.body?this.data.previewHtml:'', fileIds });
+      this.setData({ 'form.body': '', previewHtml:'',previewBody:'','form.previewUrl':'',pendingFiles: [], selectedFileIds: [] });
     });
   },
   async register() {
@@ -109,7 +113,7 @@ Page({
     await this.run(async () => {
       const fileIds = await this.uploadPending();
       await api.request('/tasks/' + this.data.id + '/register', 'POST', { notes: this.data.form.body.trim(), fileIds });
-      this.setData({ 'form.body': '', pendingFiles: [], selectedFileIds: [] });
+      this.setData({ 'form.body': '', previewHtml:'',previewBody:'','form.previewUrl':'',pendingFiles: [], selectedFileIds: [] });
     });
   },
   async assign() {
@@ -169,10 +173,10 @@ Page({
   openWeb() { api.web('#task/' + encodeURIComponent(this.data.id)); },
   createLinked() { wx.navigateTo({url:'/pages/create/create?kind=publication&linkedTaskId='+encodeURIComponent(this.data.id)}); },
   async run(action) {
-    if (this.data.busy) return;
+    if (this.submitting||this.data.busy) return;this.submitting=true;
     this.setData({ busy: true, error: '' });
     try { await action(); wx.showToast({ title: '已更新', icon: 'success' }); await this.refresh(); }
     catch (error) { this.setData({ error: api.errorText(error) }); }
-    finally { this.setData({ busy: false }); }
+    finally { this.submitting=false;this.setData({ busy: false }); }
   }
 });

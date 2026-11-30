@@ -1,6 +1,6 @@
 # 软件设计说明书（SDD）
 
-版本2.0｜2026-11-27｜实现基线：workbench/server、workbench/src、miniprogram与workbenchGateway。
+版本2.1｜2026-11-30｜实现基线：workbench/server、workbench/src、miniprogram与workbenchGateway。
 
 ## 1 设计目标与结构
 
@@ -23,10 +23,12 @@ flowchart LR
 | --- | --- | --- |
 | app.js / auth.js | HTTP路由、凭据、会话、来源检查和身份恢复 | REQ-01、13 |
 | domain.js / approval.js | 推文源稿、安排、版本、分阶段审核与发布 | REQ-02、03、09 |
-| annotations.js | 清洗预览、UTF-16选区和审核权限 | REQ-04 |
+| annotations.js / article-import.js | 白名单公众号读取、清洗预览、UTF-16选区和版本保护 | REQ-04、16 |
+| idempotency.js | 用户请求键、规范化摘要、任务与去重记录同事务 | REQ-17 |
 | jobs.js | 稿件逐行、预约、设计、部门需求及人工登记 | REQ-05、06、07 |
 | rotation.js / flow-defaults.js | 默认人、部门队列和轮转指针 | REQ-08 |
-| policy.js / reports.js | 规则版本、工时核定、视图、Excel与封存 | REQ-10、11 |
+| policy.js / reports.js | 规则版本、工时核定/撤销、视图、Excel与封存 | REQ-10、11、20 |
+| deployment/import-directory.mjs | 通讯录最少字段导入、职责映射、重跑不覆盖 | REQ-18 |
 | notifications.js | 提醒、站内消息、outbox与重试 | REQ-12 |
 | cloud-db.js / cloud-storage.js | 云端一致性、幂等、对象持久化 | REQ-09、13、14 |
 
@@ -34,7 +36,7 @@ flowchart LR
 
 ## 3 持久化设计
 
-以迁移001–005为业务结构基准，38张业务表、214字段、79外键；[数据字典](database/data-dictionary.md)完整列出PK/FK/UNIQUE/CHECK及索引，[完整ERD大图](diagrams/database/db-full.svg)列出全部表、字段和外键，可下载[单页矢量PDF](diagrams/database/db-full.pdf)；[外键索引](database/full-erd.md)逐项对应F编号。分区导航及分区ER图提供局部视图。生产schema为youth_workbench，额外_state、_requests、_uploads不计入业务表。
+以迁移001–006为业务结构基准，39张业务表、220字段、80外键；[数据字典](database/data-dictionary.md)完整列出PK/FK/UNIQUE/CHECK及索引，[完整ERD大图](diagrams/database/db-full.svg)列出全部表、字段和外键，可下载[单页矢量PDF](diagrams/database/db-full.pdf)；[外键索引](database/full-erd.md)逐项对应F编号。分区导航及分区ER图提供局部视图。生产schema为youth_workbench，额外_state、_requests、_uploads不计入业务表。
 
 任务没有可随意改写的status列。当前状态从任务类型、承接、最新阶段版本、审核及归档推导。版本与审核不可混成单一“审核状态”；两位审校岗位和实际审核事件分别持久化。工时保存规则与费率快照，封存行保留当时JSON结果。
 
@@ -47,6 +49,10 @@ PGlite在本地用于测试和开发；云端作为一次性SQL计算工作区�
 自动承接先查目标部门和类型的默认人，若没有则按部门有序成员队列及last_user_id选择下一位；手工安排覆盖可改的既有安排，默认配置可清除。duty_slots未用于当前业务。
 
 批注以清洗HTML得到的正文为基准，检查原文切片等于quote，再保存start_offset与end_offset；数字按JavaScript UTF-16代码单元解释。稿件新版本不复用旧坐标。
+
+公众号读取限HTTPS mp.weixin.qq.com/s及短链路径，逐跳验证、限制超时和响应体，提取js_content后复用清洗器并保存本站版本快照。不能绕过微信验证；读取失败保留手动粘贴或HTML导入。
+
+request_keys以user_id与key联合主键保存创建摘要和结果，与创建任务同事务；两端同步提交锁及失败后复用请求键。相同派发不重复事件，相同交稿返回原版本。批量核定先锁定所有行并整批鉴权，只更新confirmed及同值审计，不修改核定数值或旧封存。
 
 计时用整数单位避免浮点累计。政策追加版本，旧任务读取绑定版本。核定追加审计并更新实时有效值，封存复制当时的报表行。工作登记是独立记录来源，不套普通任务交付状态机。
 

@@ -1,6 +1,6 @@
 # 项目文档导航
 
-当前文档基线：2026-11-27；适用于网页、小程序与唯一后端workbench/server。
+当前文档基线：2026-11-30；适用于网页、小程序与唯一后端workbench/server。
 
 | 阅读目的 | 文档 |
 | --- | --- |
@@ -9,10 +9,12 @@
 | 架构、数据与接口设计 | [SDD](SDD.md) |
 | 测试方案、追踪及结果入口 | [STD](STD.md) |
 | 用例与路径 | [系统用例规约](requirements/system-use-case-specifications.md) |
-| 实际数据库 | [完整ERD大图与索引](database/full-erd.md) · [单页PDF](diagrams/database/db-full.pdf) · [字段字典](database/data-dictionary.md) · [79项外键](database/foreign-key-relations.md) |
+| 实际数据库 | [完整ERD大图与索引](database/full-erd.md) · [单页PDF](diagrams/database/db-full.pdf) · [字段字典](database/data-dictionary.md) · [80项外键](database/foreign-key-relations.md) |
 | UML图源与可读图 | [diagrams](diagrams/) |
 | 本次审查与验证 | [008规格与验证](../workbench/specs/008-course-documentation/) |
 | 部署及两端接入 | [部署说明](../workbench/deployment/mini-unification.md) |
+| 本批功能修改 | [009规格及验证](../workbench/specs/009-bug-refinements/) |
+| 任务机器人接入方案与准备清单 | [微信通知方案（待实施）](../workbench/deployment/wechat-notification-plan.md) |
 
 SRS-framework、SDD-framework、STD-framework保留兼容入口。旧数据库设计与分析PDF移至[历史资料](history/README.md)，旧实现审计和reference仅供历史追溯，不作为当前线上规范。业务冲突以长期基准及会话确认决定为准。
 

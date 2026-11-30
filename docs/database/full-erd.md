@@ -1,6 +1,6 @@
 # 完整ERD与外键索引
 
-完整大图把实际38张表、214个字段和79项外键放在同一画布；背景色只表示阅读分区，不是数据库schema。每张表只出现一次；跨区外键、同表自引用以及复合外键均保留。
+完整大图把实际39张表、220个字段和80项外键放在同一画布；背景色只表示阅读分区，不是数据库schema。每张表只出现一次；跨区外键、同表自引用以及复合外键均保留。
 
 - [SVG矢量大图](../diagrams/database/db-full.svg)：浏览器打开后放大查看。
 - [单页矢量PDF](../diagrams/database/db-full.pdf)：适合大幅打印及缩放阅读。
@@ -66,34 +66,35 @@
 | F046 | registrations | registrations_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
 | F047 | reminders | reminders_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
 | F048 | report_seals | report_seals_created_by_fkey | FOREIGN KEY (created_by) REFERENCES users(id) |
-| F049 | reviews | reviews_actor_id_fkey | FOREIGN KEY (actor_id) REFERENCES users(id) |
-| F050 | reviews | reviews_task_id_version_id_fkey | FOREIGN KEY (task_id, version_id) REFERENCES versions(task_id, id) |
-| F051 | rule_revisions | rule_revisions_policy_version_fkey | FOREIGN KEY (policy_version) REFERENCES workflow_policy(version) |
-| F052 | rule_revisions | rule_revisions_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
-| F053 | saved_views | saved_views_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
-| F054 | seal_rows | seal_rows_seal_id_fkey | FOREIGN KEY (seal_id) REFERENCES report_seals(id) |
-| F055 | seal_rows | seal_rows_source_id_fkey | FOREIGN KEY (source_id) REFERENCES worklogs(id) |
-| F056 | sessions | sessions_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
-| F057 | task_reviewers | task_reviewers_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
-| F058 | task_reviewers | task_reviewers_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
-| F059 | tasks | tasks_config_version_fkey | FOREIGN KEY (config_version) REFERENCES workflow_policy(version) |
-| F060 | tasks | tasks_creator_id_fkey | FOREIGN KEY (creator_id) REFERENCES users(id) |
-| F061 | tasks | tasks_department_id_fkey | FOREIGN KEY (department_id) REFERENCES departments(id) |
-| F062 | tasks | tasks_linked_task_id_fkey | FOREIGN KEY (linked_task_id) REFERENCES tasks(id) |
-| F063 | teacher_delivery | teacher_delivery_teacher_id_fkey | FOREIGN KEY (teacher_id) REFERENCES users(id) |
-| F064 | users | users_department_id_fkey | FOREIGN KEY (department_id) REFERENCES departments(id) |
-| F065 | version_annotations | version_annotations_actor_id_fkey | FOREIGN KEY (actor_id) REFERENCES users(id) |
-| F066 | version_annotations | version_annotations_task_id_version_id_fkey | FOREIGN KEY (task_id, version_id) REFERENCES versions(task_id, id) |
-| F067 | version_files | version_files_file_id_fkey | FOREIGN KEY (file_id) REFERENCES files(id) |
-| F068 | version_files | version_files_version_id_fkey | FOREIGN KEY (version_id) REFERENCES versions(id) |
-| F069 | versions | versions_author_id_fkey | FOREIGN KEY (author_id) REFERENCES users(id) |
-| F070 | versions | versions_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
-| F071 | work_entries | work_entries_person_id_fkey | FOREIGN KEY (person_id) REFERENCES users(id) |
-| F072 | work_entries | work_entries_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
-| F073 | work_entries | work_entries_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
-| F074 | workflow_policy | workflow_policy_updated_by_fkey | FOREIGN KEY (updated_by) REFERENCES users(id) |
-| F075 | worklogs | worklogs_department_id_fkey | FOREIGN KEY (department_id) REFERENCES departments(id) |
-| F076 | worklogs | worklogs_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
-| F077 | worklogs | worklogs_rule_version_fkey | FOREIGN KEY (rule_version) REFERENCES workflow_policy(version) |
-| F078 | worklogs | worklogs_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
-| F079 | worklogs | worklogs_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
+| F049 | request_keys | request_keys_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
+| F050 | reviews | reviews_actor_id_fkey | FOREIGN KEY (actor_id) REFERENCES users(id) |
+| F051 | reviews | reviews_task_id_version_id_fkey | FOREIGN KEY (task_id, version_id) REFERENCES versions(task_id, id) |
+| F052 | rule_revisions | rule_revisions_policy_version_fkey | FOREIGN KEY (policy_version) REFERENCES workflow_policy(version) |
+| F053 | rule_revisions | rule_revisions_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
+| F054 | saved_views | saved_views_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
+| F055 | seal_rows | seal_rows_seal_id_fkey | FOREIGN KEY (seal_id) REFERENCES report_seals(id) |
+| F056 | seal_rows | seal_rows_source_id_fkey | FOREIGN KEY (source_id) REFERENCES worklogs(id) |
+| F057 | sessions | sessions_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
+| F058 | task_reviewers | task_reviewers_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
+| F059 | task_reviewers | task_reviewers_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
+| F060 | tasks | tasks_config_version_fkey | FOREIGN KEY (config_version) REFERENCES workflow_policy(version) |
+| F061 | tasks | tasks_creator_id_fkey | FOREIGN KEY (creator_id) REFERENCES users(id) |
+| F062 | tasks | tasks_department_id_fkey | FOREIGN KEY (department_id) REFERENCES departments(id) |
+| F063 | tasks | tasks_linked_task_id_fkey | FOREIGN KEY (linked_task_id) REFERENCES tasks(id) |
+| F064 | teacher_delivery | teacher_delivery_teacher_id_fkey | FOREIGN KEY (teacher_id) REFERENCES users(id) |
+| F065 | users | users_department_id_fkey | FOREIGN KEY (department_id) REFERENCES departments(id) |
+| F066 | version_annotations | version_annotations_actor_id_fkey | FOREIGN KEY (actor_id) REFERENCES users(id) |
+| F067 | version_annotations | version_annotations_task_id_version_id_fkey | FOREIGN KEY (task_id, version_id) REFERENCES versions(task_id, id) |
+| F068 | version_files | version_files_file_id_fkey | FOREIGN KEY (file_id) REFERENCES files(id) |
+| F069 | version_files | version_files_version_id_fkey | FOREIGN KEY (version_id) REFERENCES versions(id) |
+| F070 | versions | versions_author_id_fkey | FOREIGN KEY (author_id) REFERENCES users(id) |
+| F071 | versions | versions_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
+| F072 | work_entries | work_entries_person_id_fkey | FOREIGN KEY (person_id) REFERENCES users(id) |
+| F073 | work_entries | work_entries_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
+| F074 | work_entries | work_entries_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
+| F075 | workflow_policy | workflow_policy_updated_by_fkey | FOREIGN KEY (updated_by) REFERENCES users(id) |
+| F076 | worklogs | worklogs_department_id_fkey | FOREIGN KEY (department_id) REFERENCES departments(id) |
+| F077 | worklogs | worklogs_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
+| F078 | worklogs | worklogs_rule_version_fkey | FOREIGN KEY (rule_version) REFERENCES workflow_policy(version) |
+| F079 | worklogs | worklogs_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
+| F080 | worklogs | worklogs_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |

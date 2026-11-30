@@ -9,17 +9,7 @@
     </block>
 
     <block wx:else>
-      <view class="card">
-        <view class="card-title">任务概况</view>
-        <view class="row"><text class="subtle">当前环节</text><text>{{task.stateLabel}}</text></view>
-        <view class="row"><text class="subtle">承接人</text><text>{{task.assignee_name || '待安排'}}</text></view>
-        <view class="row"><text class="subtle">截止时间</text><text>{{task.timeLabel}}</text></view>
-        <view class="row" wx:if="{{task.teacher1_name}}"><text class="subtle">指导老师</text><text>一审 {{task.teacher1_name}} · 二审 {{task.teacher2_name}}</text></view>
-        <view class="detail-text" wx:if="{{task.notes}}">{{task.notes}}</view>
-        <view class="detail-text" wx:if="{{task.publication_url}}">发布链接：{{task.publication_url}}</view>
-        <view class="detail-text" wx:if="{{task.sourceFeedback}}">采编反馈：{{task.sourceFeedback}}</view>
-        <button class="mini" bindtap="openWeb">打开网页任务</button>
-      </view>
+
 
       <view class="card" wx:if="{{booking}}"><view class="card-title">拍摄安排</view><view class="row"><text class="subtle">地点</text><text>{{booking.location}}</text></view><view class="row"><text class="subtle">联系人</text><text>{{booking.contact}}</text></view></view>
 
@@ -28,7 +18,7 @@
 
       <view class="card" wx:if="{{capabilities.source || capabilities.submit}}">
         <view class="card-title">提交供稿或成果</view>
-        <textarea placeholder="填写正文、交付说明或修改内容" maxlength="100000" value="{{form.body}}" data-field="body" bindinput="input"/>
+        <block wx:if="{{task.kind==='publication'}}"><input placeholder="公众号文章链接（可填）" value="{{form.previewUrl}}" data-field="previewUrl" bindinput="input"/><button class="mini" disabled="{{busy}}" bindtap="readArticle">读取文章正文</button><view class="subtle">微信验证可能导致读取失败，可直接粘贴正文。</view></block><textarea placeholder="填写正文、交付说明或修改内容" maxlength="100000" value="{{form.body}}" data-field="body" bindinput="input"/>
         <button class="mini" bindtap="chooseFiles">选择新附件</button>
         <view class="selected-files" wx:for="{{pendingFiles}}" wx:key="path">待上传：{{item.name}}</view>
         <view class="existing-files" wx:if="{{files.length}}"><view class="subtle">也可以引用本任务已有附件</view><view class="select-line" wx:for="{{files}}" wx:key="id" data-id="{{item.id}}" bindtap="toggleFile"><text>{{item.selected?'☑':'□'}}</text><text>{{item.name}}</text></view></view>
@@ -58,6 +48,7 @@
 
       <view class="card" wx:if="{{capabilities.claim}}"><view class="card-title">摄制轮转</view><view class="subtle">按任务进入轮转的先后顺序承接。</view><button type="primary" disabled="{{busy}}" bindtap="claim">承接此任务</button></view>
 
+      <view class="card" wx:if="{{versions.length}}"><view class="card-title">版本记录</view><view wx:for="{{versions}}" wx:key="id" class="note"><view>第 {{item.number}} 版 · {{item.phase}} · {{item.author_name}}</view><rich-text wx:if="{{item.preview_html}}" nodes="{{item.preview_html}}"/><view class="detail-text" wx:else>{{item.body || '此版本以附件交付'}}</view><button class="mini" wx:if="{{item.canRead}}" disabled="{{busy}}" data-id="{{item.id}}" bindtap="readVersion">读取公众号正文到本站</button><view class="file" wx:for="{{item.files}}" wx:for-item="versionFile" wx:key="id" data-id="{{versionFile.id}}" bindtap="openFile">{{versionFile.name}}</view></view></view>
       <view class="card" wx:if="{{capabilities.review || capabilities.publish}}"><view class="card-title">当前办理</view>
         <textarea wx:if="{{capabilities.review}}" placeholder="审核意见；退回时必须填写" maxlength="5000" value="{{form.reason}}" data-field="reason" bindinput="input"/>
         <view class="actions"><button class="mini" wx:if="{{capabilities.review}}" data-stage="{{task.state}}" disabled="{{busy}}" bindtap="reviewApprove">通过</button><button class="mini danger" wx:if="{{capabilities.review}}" data-stage="{{task.state}}" disabled="{{busy}}" bindtap="reviewReject">退回</button></view>
@@ -66,12 +57,23 @@
 
       <view class="card" wx:if="{{capabilities.upload}}"><view class="card-title">补交任务附件</view><button class="mini" bindtap="chooseFiles">选择附件</button><view class="selected-files" wx:for="{{pendingFiles}}" wx:key="path">{{item.name}}</view><button type="primary" disabled="{{busy || !pendingFiles.length}}" bindtap="supplement">上传并保留在任务材料</button></view>
 
+      <view class="card">
+        <view class="card-title" bindtap="toggleInfo">任务信息 {{infoOpen?'▴':'▾'}}</view><block wx:if="{{infoOpen}}">
+        <view class="row"><text class="subtle">当前环节</text><text>{{task.stateLabel}}</text></view>
+        <view class="row"><text class="subtle">承接人</text><text>{{task.assignee_name || '待安排'}}</text></view>
+        <view class="row"><text class="subtle">截止时间</text><text>{{task.timeLabel}}</text></view>
+        <view class="row" wx:if="{{task.teacher1_name}}"><text class="subtle">指导老师</text><text>一审 {{task.teacher1_name}} · 二审 {{task.teacher2_name}}</text></view>
+        <view class="detail-text" wx:if="{{task.notes}}">{{task.notes}}</view>
+        <view class="detail-text" wx:if="{{task.publication_url}}">发布链接：{{task.publication_url}}</view>
+        <view class="detail-text" wx:if="{{task.sourceFeedback}}">采编反馈：{{task.sourceFeedback}}</view>
+        <button class="mini" bindtap="openWeb">打开网页任务</button></block>
+      </view>
       <view class="card"><view class="card-title">任务备注</view><textarea wx:if="{{capabilities.note}}" placeholder="说明核定工时与规则工时不一致的原因" maxlength="2000" value="{{form.reportNote}}" data-field="reportNote" bindinput="input"/><view class="detail-text" wx:else>{{task.report_note || '暂无备注'}}</view><button class="mini" wx:if="{{capabilities.note}}" disabled="{{busy}}" bindtap="saveNote">保存备注</button></view>
 
       <view class="card" wx:if="{{capabilities.force}}"><view class="card-title">异常处理</view><view class="subtle">强制归档不会自动生成工时，请填写原因。</view><textarea placeholder="强制归档原因" maxlength="5000" value="{{form.reason}}" data-field="reason" bindinput="input"/><button class="mini danger" disabled="{{busy}}" data-action="force-archive" bindtap="action">强制归档</button></view>
 
       <view class="card" wx:if="{{files.length}}"><view class="card-title">任务材料（{{files.length}}）</view><view class="file" wx:for="{{files}}" wx:key="id" data-id="{{item.id}}" bindtap="openFile">{{item.name}} · {{item.size}} bytes</view></view>
-      <view class="card" wx:if="{{versions.length}}"><view class="card-title">版本记录</view><view wx:for="{{versions}}" wx:key="id" class="note"><view>第 {{item.number}} 版 · {{item.phase}} · {{item.author_name}}</view><view class="detail-text">{{item.body || '此版本以附件交付'}}</view><view class="file" wx:for="{{item.files}}" wx:for-item="versionFile" wx:key="id" data-id="{{versionFile.id}}" bindtap="openFile">{{versionFile.name}}</view></view></view>
+
       <view class="card" wx:if="{{reviews.length}}"><view class="card-title">审校记录</view><view wx:for="{{reviews}}" wx:key="id" class="timeline"><view class="timeline-title">{{item.stage}} · {{item.decision==='approve'?'通过':'退回'}} · {{item.actor_name}}</view><view class="detail-text">{{item.reason || '无附加意见'}}</view></view></view>
       <view class="card" wx:if="{{annotations.length}}"><view class="card-title">文中批注</view><view wx:for="{{annotations}}" wx:key="id" class="note"><view class="subtle">{{item.stage}} · {{item.actor_name}} · {{item.created_at}}</view><view>“{{item.quote}}”</view><view class="detail-text">{{item.body}}</view></view></view>
       <view class="card" wx:if="{{events.length}}"><view class="card-title">流转记录</view><view wx:for="{{events}}" wx:key="id" class="timeline"><view class="timeline-title">{{item.action}} · {{item.actor_name}}</view><view class="subtle">{{item.created_at}}</view><view class="detail-text">{{item.detail}}</view></view></view>

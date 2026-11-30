@@ -24,3 +24,5 @@
 ::highlight(article-active-comment) { background-color:#ffc963; color:#242b24; }
 .steps { flex-wrap:wrap; }
 .task-note{border-top:1px solid var(--border,#e5e7e6);margin-top:14px;padding-top:12px}.task-note h3{margin:0 0 8px}.report-note{display:block;min-width:10rem;max-width:24rem;white-space:pre-wrap;overflow-wrap:anywhere}.rotation-list{margin-bottom:0}
+
+.task-facts>summary{cursor:pointer;font-size:16px;font-weight:650;padding:4px 0}.task-facts[open]>summary{margin-bottom:20px}.article-import-tools{padding:16px;border-bottom:1px solid #e5e9ef;margin-bottom:20px}

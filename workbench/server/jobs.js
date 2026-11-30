@@ -20,7 +20,7 @@ const form=z.discriminatedUnion('kind',[
  z.object({kind:z.literal('design'),complexity:z.enum(['basic','complex','large'])}),
  z.object({kind:z.literal('work_entry'),week:z.number().int().min(1).max(53),personId:key,linkedTaskId:key.optional(),ruleId:z.number().int().optional(),hours:hoursValue.optional()})
 ]);
-const common=z.object({title:text.min(2).max(180),deadline:date.optional(),notes:text.max(10000).default(''),reminderHours:z.number().min(0).max(720).optional()});
+const common=z.object({title:text.min(2).max(180),deadline:date.optional(),notes:text.max(10000).default(''),reminderHours:z.number().min(0).max(720).multipleOf(0.5).optional()});
 const delivery=z.object({body:text.max(100000).default(''),fileIds:z.array(key).max(30).default([])});
 const decisionSchema=z.object({versionId:key,decision:z.enum(['approve','reject']),reason:text.max(5000).default('')});
 
@@ -90,11 +90,11 @@ export async function createJob(db,u,input,{now=new Date()}={}){
     if(data.teacherId)requireThat((await tx.query("SELECT id FROM users WHERE id=$1 AND role='teacher' AND active",[data.teacherId])).rows.length,422,'请选择有效指导老师');
     break;
    case 'photo':
-    requireThat(internal||u.role==='external',403,'此身份不能预约');
+    requireThat(internal||['external','teacher'].includes(u.role),403,'此身份不能预约');
     department='photography';
     break;
    case 'request':
-    requireThat(['external','admin'].includes(u.role)||canManage(u,'original')&&data.departmentId==='original',403,'此身份不能发起该部门需求');
+    requireThat(['external','admin','teacher'].includes(u.role)||canManage(u,'original')&&data.departmentId==='original',403,'此身份不能发起该部门需求');
     department=data.departmentId;
     rule=await chooseRule(tx,settings.version,data.ruleId,department,{creatorOnly:true});
     requireThat(rule||department==='original',422,'请选择对应部门的创作规则');

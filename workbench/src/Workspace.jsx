@@ -68,7 +68,7 @@ export function WorkspaceHome({tasks,user,newTask,remote,version,refresh}){
  }
  const recent=(user.role==='teacher'?reviewed:user.role==='external'?created:manages(user)?team:tasks.filter(t=>t.assignee_id===user.id||t.viewer?.createdByMe)).filter(t=>!personal.some(m=>m.id===t.id)).slice(0,4);
  const choices=workflowChoices(user);
- const visibleKinds=Object.keys(kinds).filter(k=>user.role!=='teacher'||['publication','web_article','design'].includes(k));
+ const visibleKinds=Object.keys(kinds).filter(k=>user.role!=='teacher'||['publication','web_article','photo','request','design'].includes(k));
  return <div className="workspace-home"><Heading title="工作概览" desc={date+' · '+user.name}>{choices.length>0&&<Btn icon={Plus} kind="primary" onClick={()=>newTask()}>新建需求</Btn>}</Heading>
   <section className="workspace-welcome"><div><span className="workspace-eyebrow"><span/>{label}</span><h2>{title}</h2><p>{desc}</p><div className="workspace-shortcuts">{actions.map(([text,to])=><a key={text} href={to}>{text}<ArrowUpRight size={15}/></a>)}</div></div><div className="welcome-symbol" aria-hidden="true"><ShieldCheck size={42}/><span>任务有序流转<br/>成果自动归档</span></div></section>
   <div className="workspace-metrics">{metrics.map(([text,value,to,Icon,unit])=><a className="workspace-metric" key={text} href={to}><span className="workspace-metric-label"><Icon size={16}/>{text}<ChevronRight size={14}/></span><strong>{value}<small>{unit||'项'}</small></strong></a>)}</div>

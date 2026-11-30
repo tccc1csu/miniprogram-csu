@@ -42,7 +42,7 @@ def main():
 
 本稿描述网页与原生微信小程序共享的任务协作、审校、自动归档和工时结算系统。
 业务依据为[长期业务基准](../workbench/背景文件/BIZ-RULES-FULL.md)及[确认决定](../workbench/specs/decisions.md)；
-数据设计以当前迁移001–005为准。历史访谈估计、当前实现与待验收能力在正文中分别说明。
+数据设计以当前迁移001–006为准。历史访谈估计、当前实现与待验收能力在正文中分别说明。
 
 目录：[A 业务建模](#a) · [B 系统需求](#b) · [C 分析模型](#c) · [D 设计模型](#d) · [附录](#appendix)
 ''']
@@ -55,8 +55,8 @@ def main():
 ## 附录：工程与审查资料
 
 本稿已包含33个系统用例规约、2个黑盒系统序列、33个BCE分析序列、领域与职责类图、3个状态机、
-数据库完整大图、分区总览及7张分区关系图。214个字段及完整约束另附于[数据字典](database/data-dictionary.md)，
-79项外键另附于[外键关系表](database/foreign-key-relations.md)。
+数据库完整大图、分区总览及7张分区关系图。220个字段及完整约束另附于[数据字典](database/data-dictionary.md)，
+80项外键另附于[外键关系表](database/foreign-key-relations.md)。
 
 - [课程要求核对](analysis/03-course-checklist.md)
 - [业务差异审查](analysis/04-business-review.md) · [分析审查](analysis/06-analysis-review.md) · [设计审查](design/02-database-review.md)

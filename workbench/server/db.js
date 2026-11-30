@@ -26,7 +26,7 @@ export async function openDatabase({memory=false,url=process.env.DATABASE_URL,da
   if(!existing.rows.length)await db.query('CREATE SCHEMA IF NOT EXISTS "'+schema+'"');
  }
  await db.query('CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now())');
- for(const version of ['001','002','003','004','005']){
+ for(const version of ['001','002','003','004','005','006']){
   const sql=await readFile(new URL('./migrations/'+version+'.sql',import.meta.url),'utf8');
   await db.transaction(async tx=>{
    if(pool)await tx.query('SELECT pg_advisory_xact_lock(78246953)');

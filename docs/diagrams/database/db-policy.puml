@@ -75,7 +75,7 @@ workflow_policy --> users : (updated_by)
 legend bottom
 箭头为外键依赖（指向被引用表），不是流程。
 * 非空；PK主键；FK外键。完整唯一与检查约束见数据字典。
-跨分区外键未全部显示，完整外键表列出所有79项。
+跨分区外键未全部显示，完整外键表列出所有80项。
 endlegend
 
 @enduml

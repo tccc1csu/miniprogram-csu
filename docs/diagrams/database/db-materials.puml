@@ -24,6 +24,7 @@ entity "任务\ntasks" as tasks {
   * config_version : integer <<FK>>
   reminder_hours : numeric(8,2)
   * report_note : text
+  * source_url : text
 }
 entity "稿件版本\nversions" as versions {
   * id : text <<PK>>
@@ -90,7 +91,7 @@ versions --> tasks : (task_id)
 legend bottom
 箭头为外键依赖（指向被引用表），不是流程。
 * 非空；PK主键；FK外键。完整唯一与检查约束见数据字典。
-跨分区外键未全部显示，完整外键表列出所有79项。
+跨分区外键未全部显示，完整外键表列出所有80项。
 endlegend
 
 @enduml

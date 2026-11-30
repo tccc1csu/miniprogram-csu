@@ -15,7 +15,8 @@ try {
  for(const name of (await readdir(migrationDir)).filter(n=>n.endsWith('.sql')).sort()){
   migrationSha256[name]=createHash('sha256').update(await readFile(new URL(name,migrationDir))).digest('hex');
  }
- const data={source:'workbench/server/migrations/001.sql–005.sql',generated:'2026-11-27',migrationSha256,tables};
+ const migrations=Object.keys(migrationSha256);
+ const data={source:`workbench/server/migrations/${migrations[0]}–${migrations.at(-1)}`,generated:new Date().toISOString().slice(0,10),migrationSha256,tables};
  await writeFile(new URL('../database/runtime-schema.json',import.meta.url),JSON.stringify(data,null,2)+'\n');
  console.log(JSON.stringify({tables:tables.length,columns:tables.reduce((s,t)=>s+t.columns.length,0),foreignKeys:tables.reduce((s,t)=>s+t.constraints.filter(c=>c.type==='f').length,0)}));
 }finally{await db.close();}

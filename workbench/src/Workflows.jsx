@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef,useState} from 'react';
 import {Archive, ArrowLeft, Bell, Check, FileText, Paperclip, Plus} from 'lucide-react';
 import {ManuscriptFields} from './ArticlePreview.jsx';
 import {ActionForm, Badge, Btn, Dialog, Empty, Feedback, FileList, Heading, LinkBtn,
@@ -12,10 +12,10 @@ const complexityNames={basic:'基础设计',complex:'复杂设计',large:'大型
 const isInternal=u=>['member','minister','admin'].includes(u.role);
 const manages=(u,d)=>u.role==='admin'||u.role==='minister'&&u.departmentId===d;
 export const workflowChoices=u=>Object.keys(kinds).filter(kind=>{
- if(kind==='publication')return u.role==='external'||manages(u,'operations');
+ if(kind==='publication')return ['external','teacher'].includes(u.role)||manages(u,'operations');
  if(kind==='web_article')return u.role==='admin'||u.departmentId==='editorial';
- if(kind==='photo')return isInternal(u)||u.role==='external';
- if(kind==='request')return ['admin','external'].includes(u.role)||manages(u,'original');
+ if(kind==='photo')return isInternal(u)||['external','teacher'].includes(u.role);
+ if(kind==='request')return ['admin','external','teacher'].includes(u.role)||manages(u,'original');
  return kind==='design'||isInternal(u);
 });
 const toISO=value=>value?new Date(value).toISOString():undefined;
@@ -25,7 +25,7 @@ const deptOptions=departments=>departments.map(d=><option key={d.id} value={d.id
 const ruleOptions=rules=>rules.map(r=><option key={r.id} value={r.id}>{r.name} · {formatHours(r.units/10000)} h/{r.unit}</option>);
 
 export function CreateWorkflow({user,onClose,onCreated,parent,initialKind}){
- const options=useRemote('/workflow/options');
+ const options=useRemote('/workflow/options');const requestKeys=useRef(new Map());
  const choices=workflowChoices(user);
  const [kind,setKind]=useState(parent?.kind==='manual'?'work_entry':parent?'publication':choices.includes(initialKind)?initialKind:choices[0]);
  const [department,setDepartment]=useState(manages(user,'original')&&user.role!=='admin'?'original':'office');
@@ -41,7 +41,7 @@ export function CreateWorkflow({user,onClose,onCreated,parent,initialKind}){
  const requestDepts=manages(user,'original')&&!['admin','external'].includes(user.role)?departments.filter(d=>d.id==='original'):departments;
  async function create(data){
   const input={kind,title:data.get('title'),notes:data.get('notes'),deadline:toISO(data.get('deadline')),reminderHours:optionalNumber(data.get('reminder'))};
-  if(kind==='publication')Object.assign(input,{layoutType:data.get('type'),openRegistration:data.has('open'),linkedTaskId:parent?.id});
+  if(kind==='publication')Object.assign(input,{layoutType:data.get('type'),openRegistration:data.has('open'),linkedTaskId:parent?.id,sourceUrl:data.get('sourceUrl')||''});
   if(kind==='web_article')Object.assign(input,{
    reviewerIds:data.getAll('reviewers'),teacherId:data.get('teacher')||undefined,
    lines:lines.map(({key,original})=>({title:data.get('article-'+key),site:data.get('site-'+key)||undefined,
@@ -51,11 +51,12 @@ export function CreateWorkflow({user,onClose,onCreated,parent,initialKind}){
   if(kind==='request')Object.assign(input,{departmentId:department,ruleId:optionalNumber(rule)});
   if(kind==='design')input.complexity=data.get('complexity');
   if(kind==='work_entry')Object.assign(input,{personId:person,week:Number(data.get('week')),linkedTaskId:parent?.id,ruleId:optionalNumber(rule),hours:rule?undefined:optionalNumber(data.get('hours'))});
-  const task=await api('/tasks',setBody('POST',input));
+  const signature=JSON.stringify(input);if(!requestKeys.current.has(signature))requestKeys.current.set(signature,crypto.randomUUID());
+  const task=await api('/tasks',setBody('POST',{...input,requestKey:requestKeys.current.get(signature)}));
   try{
    const fileIds=await sendFiles(task.id,data.getAll('files'));
    if(kind==='publication'&&user.role==='external'&&(data.get('body')?.trim()||data.get('previewHtml')||fileIds.length)){
-    await api('/tasks/'+task.id+'/source',setBody('POST',{body:data.get('body'),previewHtml:data.get('previewHtml'),fileIds}));
+    await api('/tasks/'+task.id+'/source',setBody('POST',{body:data.get('body'),previewUrl:data.get('preview')||'',previewHtml:data.get('previewHtml'),fileIds}));
    }
    onCreated(task.id,kind==='work_entry'?'已登记，等待核定':undefined);
   }catch(error){onCreated(task.id,'已创建任务，请在详情补交材料。'+error.message);}
@@ -68,6 +69,7 @@ export function CreateWorkflow({user,onClose,onCreated,parent,initialKind}){
    {parent&&<p className="subtle">关联任务 · {parent.number}</p>}
    <label>{kind==='work_entry'?'工作内容':'任务标题'}<input name="title" required minLength={2} maxLength={180} defaultValue={parent?.title}/></label>
    {kind==='publication'&&<><label>排版类型<select name="type"><option value="basic">基础排版</option><option value="photo">影像志排版</option><option value="repost">内容转载</option></select></label>
+    <label>公众号原文链接（转载可填）<input type="url" name="sourceUrl" placeholder="https://mp.weixin.qq.com/s/…"/></label>
     {manages(user,'operations')&&<label className="check"><input type="checkbox" name="open"/>开放兄弟组织报名</label>}</>}
    {kind==='web_article'&&<>
     {lines.map((line,index)=><fieldset className="workflow-fieldset" key={line.key}>
@@ -95,7 +97,7 @@ export function CreateWorkflow({user,onClose,onCreated,parent,initialKind}){
     <div className="form-grid"><label>工作类型<select value={rule} onChange={e=>setRule(e.target.value)}><option value="">其他 · 人工填报</option>{parent?.kind!=='manual'&&ruleOptions(rules.filter(r=>r.department_id===entryDepartment))}</select></label>
      <label>工时（小时）{currentRule?<input readOnly value={formatHours(currentRule.units/10000)}/>:<input required name="hours" type="number" min="0.0001" max="1000" step="0.0001"/>}</label></div>
    </>}
-   {kind!=='work_entry'&&<div className="form-grid" key={kind}><label>{kind==='photo'?'预约时间':'截止时间'}<input name="deadline" type="datetime-local" required={['publication','photo'].includes(kind)} defaultValue={kind==='publication'?dateInput():undefined}/></label><label>提前提醒（小时）<input name="reminder" type="number" min="0" max="720" step="0.01" placeholder="选填"/></label></div>}
+   {kind!=='work_entry'&&<div className="form-grid" key={kind}><label>{kind==='photo'?'预约时间':'截止时间'}<input name="deadline" type="datetime-local" required={['publication','photo'].includes(kind)} defaultValue={kind==='publication'?dateInput():undefined}/></label><label>提前提醒（小时）<input name="reminder" type="number" min="0" max="720" step="0.5" placeholder="选填，每次 0.5 小时"/></label></div>}
    <label>{kind==='work_entry'?'备注':'需求说明'}<textarea name="notes" rows="3"/></label>
    {kind==='publication'&&user.role==='external'?<ManuscriptFields source/>:<label>{kind==='publication'?'供稿与素材':'附件'}<input name="files" type="file" multiple/></label>}
   </ActionForm>}
@@ -154,7 +156,13 @@ export function JobDetail({detail,user,refresh,onLinked}){
   {notice&&<div className="success" role="status">{notice}</div>}
   {t.archive_reason&&<div className="inline-msg">强制归档 · 工时未自动核算。{t.archive_reason}</div>}
   <div className="detail-columns"><div>
-   <section className="panel"><h2>{entry?'登记信息':'任务信息'}</h2><dl className="facts">
+
+   {!entry&&user.role!=='external'&&<section className="panel">
+    <div className="panel-head"><h2>{t.state==='archived'?'归档成果':'交付成果'}</h2>
+     {!!versions.length&&<select aria-label="成果版本" value={current.id} onChange={e=>setSelected(e.target.value)}>{versions.map(v=><option key={v.id} value={v.id}>第 {v.number} 版</option>)}</select>}</div>
+    {current?<><span className="subtle">{current.author_name} · {cnTime(current.created_at)}</span><p className="prose">{current.body}</p><FileList files={current.files}/></>:<p className="subtle">尚未提交成果</p>}
+   </section>}
+<details className="panel task-facts"><summary>{entry?'登记信息与备注':'任务信息与备注'}</summary><dl className="facts">
     <div><dt>部门</dt><dd>{t.department_name}</dd></div>
     {entry?<><div><dt>登记对象</dt><dd>{entry.name}</dd></div><div><dt>教学周次</dt><dd>第 {entry.week} 周</dd></div></>:<>
     <div><dt>承接人</dt><dd>{t.assignee_name||'—'}</dd></div>
@@ -167,12 +175,7 @@ export function JobDetail({detail,user,refresh,onLinked}){
    {lines&&<div className="table-scroll"><table className="data-table"><thead><tr><th>稿件</th><th>网站</th><th>类型 / 写稿人</th></tr></thead>
    <tbody>{lines.map(line=><tr key={line.position}><td>{line.title}</td><td>{line.site}</td><td>{line.original?'原创 · '+line.author_name:'转载'}</td></tr>)}</tbody></table></div>}
    {linked.map(item=><p key={item.id}><a className="row-link" href={href('task/'+item.id)}>{item.title} · {item.number}</a></p>)}
-   </section>
-   {!entry&&user.role!=='external'&&<section className="panel">
-    <div className="panel-head"><h2>{t.state==='archived'?'归档成果':'交付成果'}</h2>
-     {!!versions.length&&<select aria-label="成果版本" value={current.id} onChange={e=>setSelected(e.target.value)}>{versions.map(v=><option key={v.id} value={v.id}>第 {v.number} 版</option>)}</select>}</div>
-    {current?<><span className="subtle">{current.author_name} · {cnTime(current.created_at)}</span><p className="prose">{current.body}</p><FileList files={current.files}/></>:<p className="subtle">尚未提交成果</p>}
-   </section>}
+   </details>
    <section className="panel"><div className="panel-head"><h2>任务材料</h2>{mayUpload&&<Btn icon={Paperclip} onClick={()=>setMode('files')}>补材料</Btn>}</div><FileList empty files={files}/>{linkedFiles.length>0&&<FileList files={linkedFiles}/>}</section>
    {contributions.length>0&&<section className="panel"><h2>工时明细</h2><ul className="plain-list">{contributions.map(c=><li key={c.id}><span>{c.name} · {c.rule_name}{c.source_key&&<small>{c.source_key}</small>}</span><strong>{formatHours(c.effective_units/10000)} h</strong></li>)}</ul></section>}
   </div><div>

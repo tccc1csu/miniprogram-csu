@@ -357,7 +357,7 @@ deactivate S
 write('SRS.md','''
 # 软件需求规格说明书（SRS）
 
-版本2.0｜2026-11-27｜适用：统一网页、小程序、workbench/server。替代旧SRS-framework中的单端与文档数据库口径。
+版本2.1｜2026-11-30｜适用：统一网页、小程序、workbench/server。替代旧SRS-framework中的单端与文档数据库口径。
 
 ## 1 目的、范围与依据
 
@@ -372,7 +372,7 @@ write('SRS.md','''
 | 内部成员 | 本人待办、可见任务、交付与个人工时；是否计酬仍检查payable和部门 |
 | 部门部长 | 本部门安排、验收及工时管理；特定跨部门流程按专门规则 |
 | 办公部长 | 额外拥有全中心报表和封存权限 |
-| 指导老师 | 指定任务和阶段的审阅；不能互相替审；不计工时 |
+| 指导老师 | 发起公众号转载、摄制预约、部门需求、美编设计；按指定阶段审阅，不互相替审、不计工时 |
 | 外部组织 | 按业务提出需求、源稿和公开报名；只下载本人附件；不计工时 |
 | 管理员 | 全局管理与政策配置；不能冒充指定教师；不自动为自己生成审校工时 |
 
@@ -396,6 +396,14 @@ write('SRS.md','''
 | REQ-12 | 站内通知、提醒去重、发送状态和重试 | 未配置外部渠道显示未配置，不宣称群消息已送达 |
 | REQ-13 | 附件受保护，客户端不直写核心表 | 任务归属检查、12MiB限制、云端下载完整性验证 |
 | REQ-14 | 本机关闭后云端仍独立提供网页/API和权威数据 | 云托管、PG HTTPS/RPC、私有存储；无需本机TCP数据库 |
+| REQ-15 | 指导老师可发起公众号转载及其他需求 | 四类入口与服务端权限一致，不开放内部挂网和人工计酬登记 |
+| REQ-16 | 读取公众号文章，在本站展示清洗正文并支持网页选文批注 | 仅HTTPS公众号白名单；微信验证时提供粘贴和HTML导入；不覆盖已批注或归档版本 |
+| REQ-17 | 新建、派发、交稿防重复 | 同一请求键返回原任务，不同内容拒绝；相同安排和稿件无重复事件；真实修订可提交 |
+| REQ-18 | 按通讯录建立账号 | 学号登录、初始123456；主任/部长为所属部门部长，干事为成员；重复导入不重设密码 |
+| REQ-19 | 内容和当前操作优先，任务信息移至下方折叠 | 两端默认收起，展开后可查备注与管理信息 |
+| REQ-20 | 批量核定与取消核定 | 仅当前筛选授权行、整批鉴权事务；保留数值、审计及旧封存快照 |
+| REQ-21 | 提前提醒按半小时增减 | 0至720小时、0.5小时步进；网页、小程序和接口校验一致 |
+
 
 ## 4 计量与业务约束
 
@@ -403,11 +411,11 @@ write('SRS.md','''
 
 排版基础4小时、影像2小时、转载1小时。内部审校总额2小时由两位指定运营审校人员各分1小时；其中只有一位实际确认也不伪造另一人的审核事件。采编稿件原创作者每行5小时，办公对接每行4小时，适用部长审校总额按规则分摊。美编基础3、复杂6、大型9小时；基础和大型审校总额2小时。完整基准规则及版本调整以政策模块和规则记录为准，未确定规则不自动补值。
 
-核定必须有原因，实时数据保留逐次调整历史。封存是结算时点快照，不禁止后续实时明细修正。普通自动工时可能没有人工登记周次，周期报表以日期为可靠条件。
+修改核定工时必须填写原因；批量确认或撤销仅切换状态并记录操作者、时间和系统原因，实时数据保留逐次调整历史。封存是结算时点快照，不禁止后续实时明细修正。普通自动工时可能没有人工登记周次，周期报表以日期为可靠条件。
 
 ## 5 外部接口与数据
 
-HTTP接口统一前缀/api/v1。Web使用HttpOnly会话Cookie，小程序经固定上游workbenchGateway使用Bearer会话。服务端连接CloudBase PG HTTP/RPC；云端密钥不得出现在客户端。数据结构、约束及79项外键见[数据字典](database/data-dictionary.md)。
+HTTP接口统一前缀/api/v1。Web使用HttpOnly会话Cookie，小程序经固定上游workbenchGateway使用Bearer会话。服务端连接CloudBase PG HTTP/RPC；云端密钥不得出现在客户端。数据结构、约束及80项外键见[数据字典](database/data-dictionary.md)。
 
 输入错误、未登录、无权、未找到和状态冲突分别返回可识别失败；客户端不能把失败当成功。群机器人及订阅消息是后续可接入的通知渠道，当前不属于可用外部接口。
 
@@ -425,7 +433,7 @@ HTTP接口统一前缀/api/v1。Web使用HttpOnly会话Cookie，小程序经固�
 write('SDD.md','''
 # 软件设计说明书（SDD）
 
-版本2.0｜2026-11-27｜实现基线：workbench/server、workbench/src、miniprogram与workbenchGateway。
+版本2.1｜2026-11-30｜实现基线：workbench/server、workbench/src、miniprogram与workbenchGateway。
 
 ## 1 设计目标与结构
 
@@ -448,10 +456,12 @@ flowchart LR
 | --- | --- | --- |
 | app.js / auth.js | HTTP路由、凭据、会话、来源检查和身份恢复 | REQ-01、13 |
 | domain.js / approval.js | 推文源稿、安排、版本、分阶段审核与发布 | REQ-02、03、09 |
-| annotations.js | 清洗预览、UTF-16选区和审核权限 | REQ-04 |
+| annotations.js / article-import.js | 白名单公众号读取、清洗预览、UTF-16选区和版本保护 | REQ-04、16 |
+| idempotency.js | 用户请求键、规范化摘要、任务与去重记录同事务 | REQ-17 |
 | jobs.js | 稿件逐行、预约、设计、部门需求及人工登记 | REQ-05、06、07 |
 | rotation.js / flow-defaults.js | 默认人、部门队列和轮转指针 | REQ-08 |
-| policy.js / reports.js | 规则版本、工时核定、视图、Excel与封存 | REQ-10、11 |
+| policy.js / reports.js | 规则版本、工时核定/撤销、视图、Excel与封存 | REQ-10、11、20 |
+| deployment/import-directory.mjs | 通讯录最少字段导入、职责映射、重跑不覆盖 | REQ-18 |
 | notifications.js | 提醒、站内消息、outbox与重试 | REQ-12 |
 | cloud-db.js / cloud-storage.js | 云端一致性、幂等、对象持久化 | REQ-09、13、14 |
 
@@ -459,7 +469,7 @@ flowchart LR
 
 ## 3 持久化设计
 
-以迁移001–005为业务结构基准，38张业务表、214字段、79外键；[数据字典](database/data-dictionary.md)完整列出PK/FK/UNIQUE/CHECK及索引，[完整ERD大图](diagrams/database/db-full.svg)列出全部表、字段和外键，可下载[单页矢量PDF](diagrams/database/db-full.pdf)；[外键索引](database/full-erd.md)逐项对应F编号。分区导航及分区ER图提供局部视图。生产schema为youth_workbench，额外_state、_requests、_uploads不计入业务表。
+以迁移001–006为业务结构基准，39张业务表、220字段、80外键；[数据字典](database/data-dictionary.md)完整列出PK/FK/UNIQUE/CHECK及索引，[完整ERD大图](diagrams/database/db-full.svg)列出全部表、字段和外键，可下载[单页矢量PDF](diagrams/database/db-full.pdf)；[外键索引](database/full-erd.md)逐项对应F编号。分区导航及分区ER图提供局部视图。生产schema为youth_workbench，额外_state、_requests、_uploads不计入业务表。
 
 任务没有可随意改写的status列。当前状态从任务类型、承接、最新阶段版本、审核及归档推导。版本与审核不可混成单一“审核状态”；两位审校岗位和实际审核事件分别持久化。工时保存规则与费率快照，封存行保留当时JSON结果。
 
@@ -472,6 +482,10 @@ PGlite在本地用于测试和开发；云端作为一次性SQL计算工作区�
 自动承接先查目标部门和类型的默认人，若没有则按部门有序成员队列及last_user_id选择下一位；手工安排覆盖可改的既有安排，默认配置可清除。duty_slots未用于当前业务。
 
 批注以清洗HTML得到的正文为基准，检查原文切片等于quote，再保存start_offset与end_offset；数字按JavaScript UTF-16代码单元解释。稿件新版本不复用旧坐标。
+
+公众号读取限HTTPS mp.weixin.qq.com/s及短链路径，逐跳验证、限制超时和响应体，提取js_content后复用清洗器并保存本站版本快照。不能绕过微信验证；读取失败保留手动粘贴或HTML导入。
+
+request_keys以user_id与key联合主键保存创建摘要和结果，与创建任务同事务；两端同步提交锁及失败后复用请求键。相同派发不重复事件，相同交稿返回原版本。批量核定先锁定所有行并整批鉴权，只更新confirmed及同值审计，不修改核定数值或旧封存。
 
 计时用整数单位避免浮点累计。政策追加版本，旧任务读取绑定版本。核定追加审计并更新实时有效值，封存复制当时的报表行。工作登记是独立记录来源，不套普通任务交付状态机。
 
@@ -497,7 +511,7 @@ CloudBase云托管提供网页和API，云PG与私有对象存储提供独立持
 write('STD.md','''
 # 软件测试说明书（STD）
 
-版本2.0｜2026-11-27｜区分可重复测试设计、本轮执行结果和既有证据。后端测试使用隔离关系库，不推进现有云端任务。
+版本2.1｜2026-11-30｜区分可重复测试设计、本轮执行结果和既有证据。后端测试使用隔离关系库，不推进现有云端任务。
 
 ## 1 范围与环境
 
@@ -533,12 +547,22 @@ Node测试使用PGlite内存库重放实际迁移，HTTP层由supertest调用；
 | T-15 | 有序轮转与固定默认优先 | 按任务顺序轮转，默认覆盖并可清除 | center.test.js | REQ-08 |
 | T-16 | 办公默认、手工改派和取消 | 默认可选、改派合法、撤销后回轮转 | center.test.js | REQ-08 |
 | T-17 | 手机身份、六类创建、推文闭环、会话和附件协议 | 与Web同身份同状态，非法网关路径拒绝 | mobile-unification.mjs | REQ-01至13 |
-| T-18 | 38表214字段79外键、用例及图链接检查 | 字典与实际迁移一致，课程引用无缺失 | docs/tools/check_current_documents.py | 文档FR-001至014 |
+| T-18 | 39表220字段80外键、用例及图链接检查 | 字典与实际迁移一致，课程引用无缺失 | docs/tools/check_current_documents.py | 文档FR-001至014 |
 | T-19 | 既有云端身份与私有附件只读联调 | 两端同身份，下载字节一致；仅引用既有证据 | 007/validation.md | REQ-01、13、14 |
+| T-20 | 老师四类创建与半小时提醒 | 教师不能计酬登记，非0.5倍数拒绝 | refinements.test.js | REQ-15、21 |
+| T-21 | 创建重试、相同安排/稿件与真实修改 | 原ID返回、冲突409、不重复事件、修改新版本 | refinements.test.js | REQ-17 |
+| T-22 | 链接白名单、跳转、大小与HTML清洗 | SSRF入口及超限拒绝，不执行脚本 | refinements.test.js | REQ-16 |
+| T-23 | 旧链接版读取、已有批注保护 | 本站保存正文，已有批注禁止覆盖 | refinements.test.js | REQ-16 |
+| T-24 | 批量确认/撤销、越权整批回滚 | 保留数值、审计及旧封存 | refinements.test.js | REQ-20 |
+| T-25 | 通讯录导入/重跑/冲突及密码不重设 | 只新增必要字段，不覆盖冲突，不重置已有密码 | refinements.test.js | REQ-18 |
+| T-26 | 教师入口、双提交、读取正文、折叠和批量核定UI | 四入口、仅建一单、正文可见、信息默认折叠、状态更新 | browser.mjs | REQ-15至21 |
+
 
 ## 3 本轮执行记录
 
 本轮最终命令、退出码、图渲染与人工检查结果统一保存在[008验证记录](../workbench/specs/008-course-documentation/validation.md)。只有记录明确通过的项目才视为本轮执行，不把上表的设计期望直接当实测结果。
+
+2026-11-30的009修改结果另见[功能修改验证](../workbench/specs/009-bug-refinements/validation.md)，与008历史文档验证分开记录。
 
 ## 4 已有集成证据
 
@@ -566,7 +590,7 @@ for name in ['SRS','SDD','STD']:
 write('README.md','''
 # 项目文档导航
 
-当前文档基线：2026-11-27；适用于网页、小程序与唯一后端workbench/server。
+当前文档基线：2026-11-30；适用于网页、小程序与唯一后端workbench/server。
 
 | 阅读目的 | 文档 |
 | --- | --- |
@@ -575,10 +599,12 @@ write('README.md','''
 | 架构、数据与接口设计 | [SDD](SDD.md) |
 | 测试方案、追踪及结果入口 | [STD](STD.md) |
 | 用例与路径 | [系统用例规约](requirements/system-use-case-specifications.md) |
-| 实际数据库 | [完整ERD大图与索引](database/full-erd.md) · [单页PDF](diagrams/database/db-full.pdf) · [字段字典](database/data-dictionary.md) · [79项外键](database/foreign-key-relations.md) |
+| 实际数据库 | [完整ERD大图与索引](database/full-erd.md) · [单页PDF](diagrams/database/db-full.pdf) · [字段字典](database/data-dictionary.md) · [80项外键](database/foreign-key-relations.md) |
 | UML图源与可读图 | [diagrams](diagrams/) |
 | 本次审查与验证 | [008规格与验证](../workbench/specs/008-course-documentation/) |
 | 部署及两端接入 | [部署说明](../workbench/deployment/mini-unification.md) |
+| 本批功能修改 | [009规格及验证](../workbench/specs/009-bug-refinements/) |
+| 任务机器人接入方案与准备清单 | [微信通知方案（待实施）](../workbench/deployment/wechat-notification-plan.md) |
 
 SRS-framework、SDD-framework、STD-framework保留兼容入口。旧数据库设计与分析PDF移至[历史资料](history/README.md)，旧实现审计和reference仅供历史追溯，不作为当前线上规范。业务冲突以长期基准及会话确认决定为准。
 
@@ -607,7 +633,7 @@ write('analysis/03-course-checklist.md','''
 | A | 七要素愿景、组织边界、业务用例与现状序列 | 完整；访谈估计不伪装实测 |
 | B | 改进业务序列、软件边界、用例规约、黑盒系统序列 | 业务工人/实体使用图形符号；黑盒序列只表达用户与软件整体 |
 | C | 边界控制实体、类职责、逐用例序列、状态机 | BCE符号、生命线、激活条和返回明确；状态由事实推导 |
-| D | 当前数据层、业务层与表示层精化 | 完整ERD含38表214字段79外键，附PNG/SVG/PDF；包含HTTP/RPC与私有存储边界 |
+| D | 当前数据层、业务层与表示层精化 | 完整ERD含39表220字段80外键，附PNG/SVG/PDF；包含HTTP/RPC与私有存储边界 |
 
 图源、用例编号与链接由自动检查验证。多参与者关联同一用例合法，分图用于改善可读性，不作为UML语法纠错。
 ''')
@@ -624,7 +650,7 @@ write('analysis/04-business-review.md','''
 | 教师和外部计时风险 | 明确仅留业务记录、零计酬工时 |
 | 未确定费率被默认补齐 | 原创及复杂设计审校采用人工工作登记 |
 | 机器人路由被写成已送群 | 当前仅站内与发送状态；外部渠道未接通 |
-| 数据库55表教学目标 | 用实际38表214字段79外键替换 |
+| 数据库55表教学目标 | 用实际39表220字段80外键替换 |
 | 引用课件页码与过程提示 | 改为独立完整叙述，合并稿可脱离课件阅读 |
 ''')
 write('analysis/06-analysis-review.md','''
@@ -637,7 +663,7 @@ write('analysis/06-analysis-review.md','''
 write('design/02-database-review.md','''
 # 数据设计审查
 
-从实际001–005迁移构建隔离空库，读取pg_catalog并生成38表214字段79外键字典。完整ERD同画布包含38表214字段79外键，各表只出现一次；七张分区图方便局部阅读。完整大图使用PlantUML的DOT模式固定表卡位置并绘制全部外键；复合外键仍为一项关系，唯一约束、检查及索引保留在机器结构与字典中。
+从实际001–006迁移构建隔离空库，读取pg_catalog并生成39表220字段80外键字典。完整ERD同画布包含39表220字段80外键，各表只出现一次；七张分区图方便局部阅读。完整大图使用PlantUML的DOT模式固定表卡位置并绘制全部外键；复合外键仍为一项关系，唯一约束、检查及索引保留在机器结构与字典中。
 
 没有把旧SQLite教学模型、旧文档库或云支持表混入业务表计数。duty_slots兼容保留但不用作当前轮值；file_payloads兼容载荷与云私有对象区分。JSONB快照有明确历史目的，不替代实体关系。
 ''')
@@ -688,6 +714,13 @@ mapping=[
  ('REQ-12','MSG-001','notifications.js','T-14'),
  ('REQ-13','TASK-001 OL-002 OL-005 OL-010 RV-001','app.js cloud-storage.js','T-06 T-09 T-17 T-19'),
  ('REQ-14','AUTH-001 TASK-001','cloud-db.js cloud-storage.js index.js','T-09 T-19'),
+ ('REQ-15','OL-001 PR-001 ER-001 DS-001','domain.js jobs.js','T-20 T-26'),
+ ('REQ-16','OL-002 OL-005 RV-001','article-import.js annotations.js','T-22 T-23 T-26'),
+ ('REQ-17','OL-001 OL-004 OL-005','idempotency.js domain.js','T-21 T-26'),
+ ('REQ-18','AUTH-001','auth.js','T-25'),
+ ('REQ-19','TASK-001','app.js','T-26'),
+ ('REQ-20','REC-002 STAT-001 STAT-002','reports.js','T-24 T-26'),
+ ('REQ-21','OL-001 PR-001 ER-001 DS-001 MSG-001','domain.js jobs.js','T-20 T-26'),
 ]
 rows=[]
 for req,cases,modules,tests in mapping:
@@ -696,13 +729,13 @@ for req,cases,modules,tests in mapping:
     rows.append((req,case_links,module_links,'、'.join('['+t+'](../STD.md)' for t in tests.split())))
 write('requirements/traceability.md','''# 需求、设计与验证追踪矩阵
 
-SRS的14项需求映射到33个系统用例、实际模块与STD中的验证设计。一个用例可满足多项需求；映射不等于已执行，实测结果以008验证记录为准。
+SRS的21项需求映射到33个系统用例、实际模块与STD中的验证设计。一个用例可满足多项需求；映射不等于已执行，实测结果以008及009验证记录为准。
 
 '''+table(['SRS需求','系统用例','设计实现','验证编号'],rows)+'''
 
 模型对应关系：每个UC均对应同名分析序列；状态机与领域类图表达跨用例规则；实际表及约束见[数据字典](../database/data-dictionary.md)。[接口契约](../design/api-contracts.md)关联调用入口。
 
-T-01至T-08：[workflow.test.js](../../workbench/tests/workflow.test.js)；T-09至T-16：[center.test.js](../../workbench/tests/center.test.js)；T-17：[mobile-unification.mjs](../../workbench/tests/mobile-unification.mjs)；T-18：[文档检查器](../tools/check_current_documents.py)；T-19：[007既有云端验证](../../workbench/specs/007-mini-unification/validation.md)。
+T-01至T-08：[workflow.test.js](../../workbench/tests/workflow.test.js)；T-09至T-16：[center.test.js](../../workbench/tests/center.test.js)；T-17：[mobile-unification.mjs](../../workbench/tests/mobile-unification.mjs)；T-20至T-25：[功能修改回归](../../workbench/tests/refinements.test.js)；T-26：[浏览器验收](../../workbench/tests/browser.mjs)；T-18：[文档检查器](../tools/check_current_documents.py)；T-19：[007既有云端验证](../../workbench/specs/007-mini-unification/validation.md)。
 
 本轮执行及未验证项见[008验证](../../workbench/specs/008-course-documentation/validation.md)。文档FR-001至014由T-18与本轮人工审查共同核对。
 ''')

@@ -2,13 +2,13 @@
 
 ## D.1 数据层的精化
 
-当前生产权威数据为CloudBase PostgreSQL环境tccc-qncmzx-d0gxalbv77f0dae9f，业务schema为youth_workbench。云托管通过HTTPS/PostgREST与受控RPC访问，不依赖微型规格未开放的PG TCP连接。本地空库重放相同001–005迁移，用于提取结构与测试，不承载云端权威数据。
+当前生产权威数据为CloudBase PostgreSQL环境tccc-qncmzx-d0gxalbv77f0dae9f，业务schema为youth_workbench。云托管通过HTTPS/PostgREST与受控RPC访问，不依赖微型规格未开放的PG TCP连接。本地空库重放相同001–006迁移，用于提取结构与测试，不承载云端权威数据。
 
-业务层实际有38张表、214字段、79外键。结构化关系、复合唯一键、外键和检查约束负责底层一致性；岗位资格、当前审核阶段与计时规则由服务端协调验证。用例与表是多对多关系，不能把每个业务用例直接变成一张表。
+业务层实际有39张表、220字段、80外键。结构化关系、复合唯一键、外键和检查约束负责底层一致性；岗位资格、当前审核阶段与计时规则由服务端协调验证。用例与表是多对多关系，不能把每个业务用例直接变成一张表。
 
 ### 完整物理关系大图
 
-下图在同一画布列出38张实际业务表、214字段及79项外键。每表只出现一次，按业务领域着色，跨区域外键和复合外键均保留。F编号对应字段与关系线，精确定义见[大图外键索引](../database/full-erd.md)。
+下图在同一画布列出39张实际业务表、220字段及80项外键。每表只出现一次，按业务领域着色，跨区域外键和复合外键均保留。F编号对应字段与关系线，精确定义见[大图外键索引](../database/full-erd.md)。
 
 [打开SVG原图](../diagrams/database/db-full.svg) · [单页矢量PDF](../diagrams/database/db-full.pdf) · [PNG](../diagrams/database/db-full.png) · [PlantUML源](../diagrams/database/db-full.puml)
 

@@ -14,7 +14,7 @@ export class HttpError extends Error{constructor(status,message,code='BUSINESS_R
 export function requireThat(value,status,message){if(!value)throw new HttpError(status,message);}
 const text=z.string().trim();
 const url=text.max(2000).refine(v=>{try{return ['http:','https:'].includes(new URL(v).protocol);}catch{return false;}},'请填写有效的http(s)链接');
-export const createSchema=z.object({title:text.min(2).max(180),layoutType:z.enum(['basic','photo','repost']),deadline:z.iso.datetime({offset:true}),notes:text.max(10000).default(''),openRegistration:z.boolean().default(false),linkedTaskId:text.min(1).optional(),reminderHours:z.number().min(0).max(720).optional(),reviewerIds:z.array(text).length(2).optional()});
+export const createSchema=z.object({title:text.min(2).max(180),layoutType:z.enum(['basic','photo','repost']),deadline:z.iso.datetime({offset:true}),notes:text.max(10000).default(''),openRegistration:z.boolean().default(false),linkedTaskId:text.min(1).optional(),reminderHours:z.number().min(0).max(720).multipleOf(0.5).optional(),sourceUrl:z.union([url,z.literal('')]).default(''),reviewerIds:z.array(text).length(2).optional()});
 export const reviewSchema=z.object({stage:z.enum(['editorial','internal','teacher1','teacher2']),decision:z.enum(['approve','reject']),versionId:text.min(1),reason:text.max(5000).default('')});
 const stageLabels={editorial:'采编内容审核',internal:'部长内审',teacher1:'老师一审',teacher2:'老师二审'};
 export const stateLabels={source_pending:'待交供稿',source_returned:'供稿退回',editorial:'采编内容审核',awaiting_assignment:'待接单',awaiting_submission:'待交稿',internal:'部长内审',teacher1:'老师一审',teacher2:'老师二审',awaiting_publish:'待发布',archived:'已归档',returned:'已退回'};
@@ -98,7 +98,7 @@ export async function attachFiles(tx,fileIds,taskId,u){
 }
 export async function createTask(db,u,input){
  const data=createSchema.parse(input);
- requireThat(u.role==='external'||canManage(u)||(data.linkedTaskId&&['minister','member'].includes(u.role)&&['office','editorial'].includes(u.department_id)),403,'此身份不能发起推文排版');requireThat(new Date(data.deadline)>new Date(),422,'截止时间须晚于现在');
+ requireThat(['external','teacher'].includes(u.role)||canManage(u)||(data.linkedTaskId&&['minister','member'].includes(u.role)&&['office','editorial'].includes(u.department_id)),403,'此身份不能发起推文排版');requireThat(new Date(data.deadline)>new Date(),422,'截止时间须晚于现在');
  return db.transaction(async tx=>{
  const taskId=id();if(data.reviewerIds)await validateReviewers(tx,data.reviewerIds);
  const number='RW-'+new Date().getUTCFullYear()+'-'+taskId.slice(0,8).toUpperCase();
@@ -109,7 +109,7 @@ export async function createTask(db,u,input){
   requireThat(u.role!=='external'&&parent.kind==='web_article'&&parent.archive_id&&!parent.archive_reason,422,'只能关联已正常归档的挂网任务');
   requireThat(!(await tx.query("SELECT id FROM tasks WHERE linked_task_id=$1 AND kind='publication'",[parent.id])).rows.length,409,'这单挂网任务已有排版任务');
  }
- await tx.query('INSERT INTO tasks(id,number,title,creator_id,department_id,layout_type,deadline,notes,open_registration,linked_task_id,config_version,reminder_hours) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',[taskId,number,data.title,u.id,'operations',data.layoutType,data.deadline,data.notes,data.openRegistration,data.linkedTaskId??null,settings.version,data.reminderHours??null]);
+ await tx.query('INSERT INTO tasks(id,number,title,creator_id,department_id,layout_type,deadline,notes,open_registration,linked_task_id,config_version,reminder_hours,source_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',[taskId,number,data.title,u.id,'operations',data.layoutType,data.deadline,data.notes,data.openRegistration,data.linkedTaskId??null,settings.version,data.reminderHours??null,data.sourceUrl]);
  const defaults=await publicationDefaults(tx);
  const reviewers=data.reviewerIds??(await validPair(tx,defaults.reviewerIds,'minister','operations')?defaults.reviewerIds:[]);
  const teachers=await validPair(tx,defaults.teacherIds,'teacher')?defaults.teacherIds:[null,null];
@@ -142,6 +142,10 @@ async function recordManuscript(tx,task,user,data,phase){
  requireThat(body||html||data.fileIds.length,422,'请填写正文、导入预览或上传稿件材料');
  await attachFiles(tx,data.fileIds,task.id,user);
  const current=phase==='source'?task.source:task.version;
+ if(current&&task.state!=='returned'&&task.state!=='source_returned'&&current.body===body&&current.preview_html===html&&current.preview_url===data.previewUrl){
+  const old=(await tx.query('SELECT file_id FROM version_files WHERE version_id=$1 ORDER BY file_id',[current.id])).rows.map(r=>r.file_id);
+  if(JSON.stringify(old)===JSON.stringify([...new Set(data.fileIds)].sort()))return {id:current.id,duplicate:true};
+ }
  const versionId=id(),number=(current?.number||0)+1;
  // The shared versions table has a single sequence per task.
  const last=(await tx.query('SELECT max(number) AS number FROM versions WHERE task_id=$1',[task.id])).rows[0].number;
@@ -176,7 +180,14 @@ export async function assignTask(db,u,taskId,input){
  const defaults=await publicationDefaults(tx);
  const reviewerIds=data.reviewerIds??(t.reviewers.length===2?t.reviewers.map(r=>r.id):defaults.reviewerIds);
  await validateReviewers(tx,reviewerIds);
- await saveTeacherPair(tx,taskId,data.teacherIds??[t.teacher1_id,t.teacher2_id]);
+ const teacherIds=data.teacherIds??[t.teacher1_id,t.teacher2_id];
+ const unchanged=t.assignee_id===data.assigneeId&&JSON.stringify([...reviewerIds].sort())===JSON.stringify(t.reviewers.map(r=>r.id).sort())&&teacherIds[0]===t.teacher1_id&&teacherIds[1]===t.teacher2_id;
+ await saveTeacherPair(tx,taskId,teacherIds);
+ if(unchanged){
+  if(data.remember)await saveFlowDefault(tx,u,t.department_id,t.kind,member.id);
+  if(data.rememberReviewers)await tx.query('UPDATE publication_defaults SET reviewer1_id=$1,reviewer2_id=$2 WHERE singleton',reviewerIds);
+  return t;
+ }
  await tx.query('INSERT INTO assignments(task_id,assignee_id,actor_id) VALUES($1,$2,$3) ON CONFLICT(task_id) DO UPDATE SET assignee_id=$2,actor_id=$3,created_at=now(),automatic=false',[taskId,data.assigneeId,u.id]);
  await tx.query('DELETE FROM task_reviewers WHERE task_id=$1',[taskId]);for(const r of reviewerIds)await tx.query('INSERT INTO task_reviewers(task_id,user_id) VALUES($1,$2)',[taskId,r]);
  if(data.remember)await saveFlowDefault(tx,u,t.department_id,t.kind,member.id);
@@ -298,7 +309,7 @@ export async function listTasks(db,u){
  }}
  return result;
 }
-function externalTask(t,canEditReportNote){const {id,kind,number,title,notes,report_note,deadline,state,stateLabel,layout_type,urgent,open_registration,publication_url,department_id,department_name,archived_at,archive_reason,complexity,source_required,source_review}=t;return {id,kind,number,title,notes,report_note,canEditReportNote,deadline,state,stateLabel,layout_type,urgent,open_registration,publication_url,department_id,department_name,archived_at,archive_reason,complexity,source_required,sourceFeedback:source_review?.reason};}
+function externalTask(t,canEditReportNote){const {id,kind,number,title,notes,report_note,deadline,state,stateLabel,layout_type,source_url,urgent,open_registration,publication_url,department_id,department_name,archived_at,archive_reason,complexity,source_required,source_review}=t;return {id,kind,number,title,notes,report_note,canEditReportNote,deadline,state,stateLabel,layout_type,source_url,urgent,open_registration,publication_url,department_id,department_name,archived_at,archive_reason,complexity,source_required,sourceFeedback:source_review?.reason};}
 export async function taskDetail(db,u,taskId){
  const t=await loadTask(db,taskId);await assertView(db,u,t);
  const extra={};

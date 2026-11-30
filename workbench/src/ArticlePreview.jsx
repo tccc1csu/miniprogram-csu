@@ -20,11 +20,15 @@ function rangeFromOffsets(root,start,end){
  return range;
 }
 
-export function ArticlePreview({version,annotations=[],canAnnotate,taskId,onSaved}){
+export function ArticlePreview({version,annotations=[],canAnnotate,taskId,onSaved,archived=false}){
  const content=useRef(null);
  const [selection,setSelection]=useState(null);
  const [opened,setOpen]=useState(false);
- const [focused,setFocused]=useState(null);
+ const [focused,setFocused]=useState(null);const [reading,setReading]=useState(false),[readError,setReadError]=useState('');
+ const readLock=useRef(false);
+ const link=version.preview_url||version.body?.trim();
+ const canRead=!archived&&!version.preview_html&&(!version.body?.trim()||version.body?.trim()===link)&&/^https:\/\/mp\.weixin\.qq\.com\/s(?:[/?]|$)/.test(link||'');
+ async function read(){if(readLock.current)return;readLock.current=true;setReading(true);setReadError('');try{await api('/tasks/'+taskId+'/preview',setBody('POST',{versionId:version.id}));onSaved();}catch(e){setReadError(e.message);}finally{readLock.current=false;setReading(false);}}
  const id=useId();
  const comments=annotations.filter(item=>item.version_id===version.id);
 
@@ -76,9 +80,9 @@ export function ArticlePreview({version,annotations=[],canAnnotate,taskId,onSave
   }
  }
 
- if(!version.body&&!version.preview_html)return null;
+ if(!version.body&&!version.preview_html&&!canRead)return null;
  return <div className="article-review">
-  <div className="article-page">
+  <div className="article-page">{canRead&&<div className="article-import-tools"><Btn type="button" disabled={reading||comments.length>0} onClick={read}>{reading?'正在读取…':'读取公众号正文到本站'}</Btn><p className="subtle">微信验证或过期链接可能无法读取，可由交稿人粘贴正文或导入 HTML。</p>{readError&&<p className="error" role="alert">{readError}</p>}</div>}
    {version.preview_html
     ?<div ref={content} className="article-copy rich" dangerouslySetInnerHTML={{__html:version.preview_html}}/>
     :<div ref={content} className="article-copy">{version.body}</div>}
@@ -108,13 +112,16 @@ export function ArticlePreview({version,annotations=[],canAnnotate,taskId,onSave
 export function ManuscriptFields({initialBody='',initialPreview='',initialHtml='',source=false}){
  const [body,setBodyText]=useState(initialBody);
  const [html,setHtml]=useState(initialHtml);
- const [fileError,setFileError]=useState('');
+ const [fileError,setFileError]=useState('');const [preview,setPreview]=useState(initialPreview),[reading,setReading]=useState(false);const readLock=useRef(false);
+ async function read(){if(readLock.current)return;readLock.current=true;setReading(true);setFileError('');try{const article=await api('/articles/import',setBody('POST',{url:preview||body.trim()}));setHtml(article.previewHtml);setBodyText(article.body);setPreview(article.url);}catch(error){setFileError(error.message);}finally{readLock.current=false;setReading(false);}}
+
  function extract(value){
   const template=document.createElement('template');
   template.innerHTML=value;
   return template.content.querySelector('#js_content')?.innerHTML??template.innerHTML;
  }
  return <>
+  <label>公众号文章链接<input type="url" name="preview" value={preview} onChange={e=>setPreview(e.target.value)} placeholder="粘贴公众号链接后读取正文"/></label><Btn type="button" disabled={reading} onClick={read}>{reading?'正在读取…':'读取文章正文'}</Btn>
   <label>{source?'供稿正文':'稿件正文'}
    <textarea name="body" rows="7" maxLength={100000} value={body} placeholder="可直接粘贴公众号网页中选中的正文"
     onChange={e=>{setBodyText(e.target.value);setHtml('');}}
@@ -142,7 +149,7 @@ export function ManuscriptFields({initialBody='',initialPreview='',initialHtml='
   {fileError&&<p className="error" role="alert">{fileError}</p>}
   {html&&<p className="subtle">已载入富文本。编辑正文会改用纯文本预览。</p>}
   <input type="hidden" name="previewHtml" value={html}/>
-  {!source&&<label>公众号原预览链接<input type="url" name="preview" defaultValue={initialPreview}/></label>}
+
   <label>{source?'供稿与素材':'稿件附件'}<input type="file" name="files" multiple/></label>
  </>;
 }

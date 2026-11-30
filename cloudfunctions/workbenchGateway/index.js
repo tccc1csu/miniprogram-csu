@@ -7,8 +7,8 @@ const key = '[A-Za-z0-9:_-]+';
 const routes = [
   ['GET', /^\/health$/], ['POST', /^\/auth\/(login|logout)$/], ['GET', /^\/auth\/me$/],
   ['GET', /^\/(workflow\/options|tasks|inbox|worklogs)(\?[^#\s]*)?$/],
-  ['POST', /^\/tasks$/], ['GET', new RegExp('^/tasks/' + key + '$')],
-  ['POST', new RegExp('^/tasks/' + key + '/(source|assign|versions|reviews|publish|register|files)$')],
+  ['POST', /^\/(tasks|articles\/import|worklogs\/confirmation)$/], ['GET', new RegExp('^/tasks/' + key + '$')],
+  ['POST', new RegExp('^/tasks/' + key + '/(source|assign|versions|reviews|publish|register|files|preview)$')],
   ['POST', new RegExp('^/tasks/' + key + '/actions/(assign|claim|submit|content|acceptance|force-archive)$')],
   ['PUT', new RegExp('^/tasks/' + key + '/teachers$')],
   ['PATCH', new RegExp('^/tasks/' + key + '/report-note$')],

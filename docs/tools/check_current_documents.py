@@ -64,7 +64,7 @@ schema=json.loads(read(ROOT/'database/runtime-schema.json'))
 tables=schema['tables']; names={t['name'] for t in tables}
 cols=sum(len(t['columns']) for t in tables)
 fks=sum(sum(c['type']=='f' for c in t['constraints']) for t in tables)
-check((len(tables),cols,fks)==(38,214,79),'Schema baseline differs from 38 tables / 214 columns / 79 FKs')
+check((len(tables),cols,fks)==(39,220,80),'Schema baseline differs from 39 tables / 220 columns / 80 FKs')
 for name,digest in schema.get('migrationSha256',{}).items():
     check(sha256((REPO/'workbench/server/migrations'/name).read_bytes()).hexdigest()==digest,'Re-export stale migration: '+name)
 check(set(schema.get('migrationSha256',{}))=={p.name for p in (REPO/'workbench/server/migrations').glob('*.sql')},'Migration hash manifest missing/incomplete')
@@ -92,9 +92,9 @@ actual_fks={(t['name'],c['name'],c['definition']) for t in tables for c in t['co
 check({(r['source'],r['name'],r['definition']) for r in fullindex['foreignKeys']}==actual_fks,'Complete ERD FK index differs from runtime constraints')
 full_tables=[n for n in re.findall(r'^([a-z_]+) \[pos=.*label=<<TABLE',full,re.M) if not n.startswith('diagram_')]
 check(set(full_tables)==names,'Complete ERD omits physical tables')
-check(len(full_tables)==38,'Complete ERD repeats a physical table')
+check(len(full_tables)==39,'Complete ERD repeats a physical table')
 check(set(re.findall(r'^// FIELD (\w+\.\w+) : ',full,re.M))=={t['name']+'.'+c['name'] for t in tables for c in t['columns']},'Complete ERD field coverage differs')
-check(len(re.findall(r'\[xlabel="F\d{3}"\]',full))==79,'Complete ERD must draw all 79 FK constraints')
+check(len(re.findall(r'\[xlabel="F\d{3}"\]',full))==80,'Complete ERD must draw all 80 FK constraints')
 for r in fullindex['foreignKeys']:
     check('// '+r['id']+' '+r['source']+'.'+r['name']+': '+r['definition'] in full,'Complete ERD FK definition missing '+r['id'])
 fullsvg=ROOT/'diagrams/database/db-full.svg'
@@ -114,7 +114,7 @@ if fullsvg.is_file():
             check(c['name'] in visible and c['type'] in visible,'Complete ERD rendered field missing '+t['name']+'.'+c['name'])
         for r in fullindex['foreignKeys']:
             if r['source']==t['name']: check(r['id'] in visible,'Complete ERD table FK marker missing '+r['id'])
-    check(len(edges)==79,'Complete ERD SVG must contain 79 relation paths')
+    check(len(edges)==80,'Complete ERD SVG must contain 80 relation paths')
     for r in fullindex['foreignKeys']:
         check(any(r['id'] in ''.join(g.itertext()) for g in edges),'Complete ERD rendered relation missing '+r['id'])
 pdf=ROOT/'diagrams/database/db-full.pdf'
@@ -130,7 +130,7 @@ if pdf.is_file():
         check(not doc[0].get_images(),'Complete ERD PDF must preserve vector text and paths')
 
 trace=read(ROOT/'requirements/traceability.md')
-check({*re.findall(r'REQ-\d{2}',trace)}=={'REQ-'+str(i).zfill(2) for i in range(1,15)},'Traceability must cover REQ-01 to REQ-14')
+check({*re.findall(r'REQ-\d{2}',trace)}=={'REQ-'+str(i).zfill(2) for i in range(1,22)},'Traceability must cover REQ-01 to REQ-21')
 check(set(ids)<=set(re.findall(r'UC-[A-Z]+-\d+',trace)),'Traceability omits use cases')
 std=read(ROOT/'STD.md')
 test_ids=set(re.findall(r'^\| (T-\d{2}) \|',std,re.M))
@@ -175,4 +175,4 @@ check(qr.is_file(),'Original experience QR is absent')
 if errors:
     print('FAIL: '+str(len(errors))+' documentation errors\n'+'\n'.join(errors))
     sys.exit(1)
-print(f'PASS: {len(ids)} use cases/sequences; {len(sources)} PNG/SVG diagram pairs; 38 tables/{cols} columns/{fks} FKs; 14 requirements; {len(routes)} routes; {len(current)} Markdown files/{links} local links.')
+print(f'PASS: {len(ids)} use cases/sequences; {len(sources)} PNG/SVG diagram pairs; 39 tables/{cols} columns/{fks} FKs; 21 requirements; {len(routes)} routes; {len(current)} Markdown files/{links} local links.')

@@ -11,7 +11,7 @@
     "db:seed:acceptance": "node deployment/seed-cloud-acceptance.mjs",
     "db:check": "node deployment/check-db.mjs",
     "build": "vite build",
-    "test": "node --test --test-concurrency=1 tests/workflow.test.js tests/center.test.js && node tests/mobile-unification.mjs",
+    "test": "node --test --test-concurrency=1 tests/workflow.test.js tests/center.test.js tests/refinements.test.js && node tests/mobile-unification.mjs",
     "test:mobile": "node tests/mobile-unification.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:cloud:acceptance": "node tests/cloud-acceptance.mjs"

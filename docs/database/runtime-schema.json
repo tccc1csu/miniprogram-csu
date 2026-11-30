@@ -1,12 +1,13 @@
 {
-  "source": "workbench/server/migrations/001.sql–005.sql",
-  "generated": "2026-11-27",
+  "source": "workbench/server/migrations/001.sql–006.sql",
+  "generated": "2026-11-30",
   "migrationSha256": {
     "001.sql": "4eec1bcc7ad755555c92192b49a0048ea02c790a8e76c2802313b692cc3e6419",
     "002.sql": "f30cf87edece72f29a234240126e0fa5bb08b83d2b4b48be3683a8de2577c703",
     "003.sql": "40d29144a4ef780ca1c3e8e4c3e852eb3b2904f3e92759951bbda49f551ea5d6",
     "004.sql": "44918ff1bec29828ef230e5b64e465de3e4886bfcc4ae3ea10fb63e18e98a7bb",
-    "005.sql": "12dc9e05228f7de9999f8969f144831138df15a2172ca7238b60da87ea32a3f4"
+    "005.sql": "12dc9e05228f7de9999f8969f144831138df15a2172ca7238b60da87ea32a3f4",
+    "006.sql": "d5c242ac820c4f747dc9c96c576fa44d01d16bc9249b455c5538dfe3194d8714"
   },
   "tables": [
     {
@@ -2207,6 +2208,91 @@
       ]
     },
     {
+      "name": "request_keys",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "text",
+          "not_null": true,
+          "default_value": null
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "not_null": true,
+          "default_value": null
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "not_null": true,
+          "default_value": null
+        },
+        {
+          "name": "result",
+          "type": "jsonb",
+          "not_null": true,
+          "default_value": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "default_value": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "request_keys_user_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+          "target": "users"
+        },
+        {
+          "name": "request_keys_created_at_not_null",
+          "type": "n",
+          "definition": "NOT NULL created_at",
+          "target": null
+        },
+        {
+          "name": "request_keys_digest_not_null",
+          "type": "n",
+          "definition": "NOT NULL digest",
+          "target": null
+        },
+        {
+          "name": "request_keys_key_not_null",
+          "type": "n",
+          "definition": "NOT NULL key",
+          "target": null
+        },
+        {
+          "name": "request_keys_result_not_null",
+          "type": "n",
+          "definition": "NOT NULL result",
+          "target": null
+        },
+        {
+          "name": "request_keys_user_id_not_null",
+          "type": "n",
+          "definition": "NOT NULL user_id",
+          "target": null
+        },
+        {
+          "name": "request_keys_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (user_id, key)",
+          "target": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "request_keys_pkey",
+          "definition": "CREATE UNIQUE INDEX request_keys_pkey ON public.request_keys USING btree (user_id, key)"
+        }
+      ]
+    },
+    {
       "name": "reviews",
       "columns": [
         {
@@ -2798,6 +2884,12 @@
           "type": "text",
           "not_null": true,
           "default_value": "''::text"
+        },
+        {
+          "name": "source_url",
+          "type": "text",
+          "not_null": true,
+          "default_value": "''::text"
         }
       ],
       "constraints": [
@@ -2901,6 +2993,12 @@
           "name": "tasks_report_note_not_null",
           "type": "n",
           "definition": "NOT NULL report_note",
+          "target": null
+        },
+        {
+          "name": "tasks_source_url_not_null",
+          "type": "n",
+          "definition": "NOT NULL source_url",
           "target": null
         },
         {

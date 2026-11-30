@@ -37,6 +37,24 @@ export async function adjust(db,u,logId,input){
  await tx.query('UPDATE worklogs SET effective_units=$1,confirmed=true WHERE id=$2',[units,logId]);return {ok:true};
  });
 }
+export async function confirmWorklogs(db,u,input){
+ const data=z.object({ids:z.array(z.string().min(1)).min(1).max(5000),confirmed:z.boolean()}).parse(input);
+ assertReporting(u);
+ return db.transaction(async tx=>{
+  const ids=[...new Set(data.ids)].sort();
+  const rows=(await tx.query('SELECT * FROM worklogs WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',[ids])).rows;
+  requireThat(rows.length===ids.length,404,'部分工时已不存在，请刷新后核定');
+  requireThat(rows.every(r=>u.role==='admin'||u.role==='minister'&&u.department_id===r.department_id),403,'只能核定本部门成员工时，整批未修改');
+  let changed=0;
+  for(const row of rows){
+   if(row.confirmed===data.confirmed)continue;
+   await tx.query('INSERT INTO adjustments(id,log_id,old_units,new_units,reason,actor_id) VALUES($1,$2,$3,$3,$4,$5)',
+    [id(),row.id,row.effective_units,data.confirmed?'一键核定（保留当前工时）':'取消核定（保留核定值和调整历史）',u.id]);
+   await tx.query('UPDATE worklogs SET confirmed=$2 WHERE id=$1',[row.id,data.confirmed]);changed++;
+  }
+  return {ok:true,changed};
+ });
+}
 export const viewSchema=z.object({name:z.string().trim().min(1).max(80),config:z.object({member:z.string().default(''),department:z.string().default(''),week:z.string().regex(/^(?:[1-9]|[1-4][0-9]|5[0-3])?$/).default(''),status:z.enum(['','pending','confirmed']).default(''),search:z.string().max(200).default(''),from:z.union([z.iso.date(),z.literal('')]).default(''),to:z.union([z.iso.date(),z.literal('')]).default(''),group:z.enum(['','name','department']).default(''),sort:z.enum(['date','hours','name']).default('date'),columns:z.array(z.enum(['name','department','title','rule','date','base','hours','amount','status','source','week','taskNote','adjustmentNote'])).min(1).max(13).default(['name','title','hours','amount','status'])})});
 export async function saveView(db,u,input){assertReporting(u);const data=viewSchema.parse(input);const result=await db.query('INSERT INTO saved_views(id,user_id,name,config) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,name) DO UPDATE SET config=$4 RETURNING *',[id(),u.id,data.name,JSON.stringify(data.config)]);return result.rows[0];}
 export async function seal(db,u,input){

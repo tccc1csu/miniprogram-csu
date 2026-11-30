@@ -6,7 +6,8 @@
       [
         "departments",
         "users",
-        "sessions"
+        "sessions",
+        "request_keys"
       ]
     ],
     "publication": [
@@ -662,6 +663,18 @@
     },
     {
       "id": "F049",
+      "source": "request_keys",
+      "target": "users",
+      "name": "request_keys_user_id_fkey",
+      "columns": [
+        "user_id"
+      ],
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+      "optional": false,
+      "unique": false
+    },
+    {
+      "id": "F050",
       "source": "reviews",
       "target": "users",
       "name": "reviews_actor_id_fkey",
@@ -673,7 +686,7 @@
       "unique": false
     },
     {
-      "id": "F050",
+      "id": "F051",
       "source": "reviews",
       "target": "versions",
       "name": "reviews_task_id_version_id_fkey",
@@ -686,7 +699,7 @@
       "unique": false
     },
     {
-      "id": "F051",
+      "id": "F052",
       "source": "rule_revisions",
       "target": "workflow_policy",
       "name": "rule_revisions_policy_version_fkey",
@@ -698,7 +711,7 @@
       "unique": false
     },
     {
-      "id": "F052",
+      "id": "F053",
       "source": "rule_revisions",
       "target": "labor_rules",
       "name": "rule_revisions_rule_id_fkey",
@@ -710,7 +723,7 @@
       "unique": false
     },
     {
-      "id": "F053",
+      "id": "F054",
       "source": "saved_views",
       "target": "users",
       "name": "saved_views_user_id_fkey",
@@ -722,7 +735,7 @@
       "unique": false
     },
     {
-      "id": "F054",
+      "id": "F055",
       "source": "seal_rows",
       "target": "report_seals",
       "name": "seal_rows_seal_id_fkey",
@@ -734,7 +747,7 @@
       "unique": false
     },
     {
-      "id": "F055",
+      "id": "F056",
       "source": "seal_rows",
       "target": "worklogs",
       "name": "seal_rows_source_id_fkey",
@@ -746,7 +759,7 @@
       "unique": false
     },
     {
-      "id": "F056",
+      "id": "F057",
       "source": "sessions",
       "target": "users",
       "name": "sessions_user_id_fkey",
@@ -758,7 +771,7 @@
       "unique": false
     },
     {
-      "id": "F057",
+      "id": "F058",
       "source": "task_reviewers",
       "target": "tasks",
       "name": "task_reviewers_task_id_fkey",
@@ -770,7 +783,7 @@
       "unique": false
     },
     {
-      "id": "F058",
+      "id": "F059",
       "source": "task_reviewers",
       "target": "users",
       "name": "task_reviewers_user_id_fkey",
@@ -782,7 +795,7 @@
       "unique": false
     },
     {
-      "id": "F059",
+      "id": "F060",
       "source": "tasks",
       "target": "workflow_policy",
       "name": "tasks_config_version_fkey",
@@ -794,7 +807,7 @@
       "unique": false
     },
     {
-      "id": "F060",
+      "id": "F061",
       "source": "tasks",
       "target": "users",
       "name": "tasks_creator_id_fkey",
@@ -806,7 +819,7 @@
       "unique": false
     },
     {
-      "id": "F061",
+      "id": "F062",
       "source": "tasks",
       "target": "departments",
       "name": "tasks_department_id_fkey",
@@ -818,7 +831,7 @@
       "unique": false
     },
     {
-      "id": "F062",
+      "id": "F063",
       "source": "tasks",
       "target": "tasks",
       "name": "tasks_linked_task_id_fkey",
@@ -830,7 +843,7 @@
       "unique": false
     },
     {
-      "id": "F063",
+      "id": "F064",
       "source": "teacher_delivery",
       "target": "users",
       "name": "teacher_delivery_teacher_id_fkey",
@@ -842,7 +855,7 @@
       "unique": true
     },
     {
-      "id": "F064",
+      "id": "F065",
       "source": "users",
       "target": "departments",
       "name": "users_department_id_fkey",
@@ -854,7 +867,7 @@
       "unique": false
     },
     {
-      "id": "F065",
+      "id": "F066",
       "source": "version_annotations",
       "target": "users",
       "name": "version_annotations_actor_id_fkey",
@@ -866,7 +879,7 @@
       "unique": false
     },
     {
-      "id": "F066",
+      "id": "F067",
       "source": "version_annotations",
       "target": "versions",
       "name": "version_annotations_task_id_version_id_fkey",
@@ -879,7 +892,7 @@
       "unique": false
     },
     {
-      "id": "F067",
+      "id": "F068",
       "source": "version_files",
       "target": "files",
       "name": "version_files_file_id_fkey",
@@ -891,7 +904,7 @@
       "unique": false
     },
     {
-      "id": "F068",
+      "id": "F069",
       "source": "version_files",
       "target": "versions",
       "name": "version_files_version_id_fkey",
@@ -903,7 +916,7 @@
       "unique": false
     },
     {
-      "id": "F069",
+      "id": "F070",
       "source": "versions",
       "target": "users",
       "name": "versions_author_id_fkey",
@@ -915,7 +928,7 @@
       "unique": false
     },
     {
-      "id": "F070",
+      "id": "F071",
       "source": "versions",
       "target": "tasks",
       "name": "versions_task_id_fkey",
@@ -927,7 +940,7 @@
       "unique": false
     },
     {
-      "id": "F071",
+      "id": "F072",
       "source": "work_entries",
       "target": "users",
       "name": "work_entries_person_id_fkey",
@@ -939,7 +952,7 @@
       "unique": false
     },
     {
-      "id": "F072",
+      "id": "F073",
       "source": "work_entries",
       "target": "labor_rules",
       "name": "work_entries_rule_id_fkey",
@@ -951,7 +964,7 @@
       "unique": false
     },
     {
-      "id": "F073",
+      "id": "F074",
       "source": "work_entries",
       "target": "tasks",
       "name": "work_entries_task_id_fkey",
@@ -963,7 +976,7 @@
       "unique": true
     },
     {
-      "id": "F074",
+      "id": "F075",
       "source": "workflow_policy",
       "target": "users",
       "name": "workflow_policy_updated_by_fkey",
@@ -975,7 +988,7 @@
       "unique": false
     },
     {
-      "id": "F075",
+      "id": "F076",
       "source": "worklogs",
       "target": "departments",
       "name": "worklogs_department_id_fkey",
@@ -987,7 +1000,7 @@
       "unique": false
     },
     {
-      "id": "F076",
+      "id": "F077",
       "source": "worklogs",
       "target": "labor_rules",
       "name": "worklogs_rule_id_fkey",
@@ -999,7 +1012,7 @@
       "unique": false
     },
     {
-      "id": "F077",
+      "id": "F078",
       "source": "worklogs",
       "target": "workflow_policy",
       "name": "worklogs_rule_version_fkey",
@@ -1011,7 +1024,7 @@
       "unique": false
     },
     {
-      "id": "F078",
+      "id": "F079",
       "source": "worklogs",
       "target": "tasks",
       "name": "worklogs_task_id_fkey",
@@ -1023,7 +1036,7 @@
       "unique": false
     },
     {
-      "id": "F079",
+      "id": "F080",
       "source": "worklogs",
       "target": "users",
       "name": "worklogs_user_id_fkey",

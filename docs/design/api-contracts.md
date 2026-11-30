@@ -33,6 +33,8 @@
 | GET | /api/v1/inbox |
 | GET | /api/v1/tasks |
 | POST | /api/v1/tasks |
+| POST | /api/v1/articles/import |
+| POST | /api/v1/tasks/:id/preview |
 | GET | /api/v1/tasks/:id |
 | PATCH | /api/v1/tasks/:id/report-note |
 | POST | /api/v1/tasks/:id/actions/:action |
@@ -47,6 +49,7 @@
 | POST | /api/v1/tasks/:id/files |
 | GET | /api/v1/files/:id |
 | GET | /api/v1/worklogs |
+| POST | /api/v1/worklogs/confirmation |
 | PATCH | /api/v1/worklogs/:id |
 | GET | /api/v1/worklogs/:id/adjustments |
 | GET | /api/v1/views |

@@ -6,7 +6,7 @@ by card fields, relationship lines and the exact constraint register.
 import json
 import re
 AREAS = {
-    'organization': ('组织与身份', '#EAF2F8', ['departments', 'users', 'sessions']),
+    'organization': ('组织与身份', '#EAF2F8', ['departments', 'users', 'sessions', 'request_keys']),
     'publication': ('任务与推文闭环', '#E4F2F1', ['tasks', 'assignments', 'task_reviewers', 'versions', 'reviews', 'publication_routing', 'publications', 'archives']),
     'materials': ('材料、报名与批注', '#F0EAF8', ['files', 'file_payloads', 'version_files', 'version_annotations', 'registrations', 'registration_files']),
     'jobs': ('六部门任务扩展', '#FFF1D6', ['jobs', 'bookings', 'article_lines', 'work_entries']),
@@ -38,7 +38,7 @@ def build_full_erd(tables, labels, write, table):
     write('diagrams/database/full-model-index.json', json.dumps(dict(areas=AREAS, foreignKeys=relations), ensure_ascii=False, indent=2))
     text='''# 完整ERD与外键索引
 
-完整大图把实际38张表、214个字段和79项外键放在同一画布；背景色只表示阅读分区，不是数据库schema。每张表只出现一次；跨区外键、同表自引用以及复合外键均保留。
+完整大图把实际39张表、220个字段和80项外键放在同一画布；背景色只表示阅读分区，不是数据库schema。每张表只出现一次；跨区外键、同表自引用以及复合外键均保留。
 
 - [SVG矢量大图](../diagrams/database/db-full.svg)：浏览器打开后放大查看。
 - [单页矢量PDF](../diagrams/database/db-full.pdf)：适合大幅打印及缩放阅读。
@@ -124,8 +124,8 @@ def dot_body(tables, labels, relations):
         body.append(f'{r["source"]} -> {r["target"]} [xlabel="{r["id"]}"];')
     end = max(bottoms.values()) + 155
     body.append('diagram_title [pos="24,1.5!", label=<<B>青年传媒中心工作台 · 完整数据库关系图</B>>, fontsize=28, fontcolor="#22374B"];')
-    body.append('diagram_subtitle [pos="24,0.9!", label="38张业务表 · 214字段 · 79项外键", fontsize=15, fontcolor="#54677E"];')
-    legend = '<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD ALIGN="LEFT"><B>读图约定</B>　PK 主键　FK 外键　* 非空　F001–F079 约束编号（字段与关系线对应）</TD></TR><TR><TD ALIGN="LEFT">箭头为表级依赖，端点不定位字段；复合外键整体保留。精确源列、目标列与删除规则见《完整ERD与外键索引》。</TD></TR><TR><TD ALIGN="LEFT">数据源：实际001–005迁移；schema youth_workbench。duty_slots为历史兼容表。图中不含账号密码或业务数据。</TD></TR><TR><TD ALIGN="LEFT">CloudBase技术支持表_state、_requests、_uploads不计入38张业务表。所有表卡和连线由PlantUML DOT模式渲染。</TD></TR></TABLE>'
+    body.append('diagram_subtitle [pos="24,0.9!", label="39张业务表 · 220字段 · 80项外键", fontsize=15, fontcolor="#54677E"];')
+    legend = '<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD ALIGN="LEFT"><B>读图约定</B>　PK 主键　FK 外键　* 非空　F001–F080 约束编号（字段与关系线对应）</TD></TR><TR><TD ALIGN="LEFT">箭头为表级依赖，端点不定位字段；复合外键整体保留。精确源列、目标列与删除规则见《完整ERD与外键索引》。</TD></TR><TR><TD ALIGN="LEFT">数据源：实际001–006迁移；schema youth_workbench。duty_slots为历史兼容表。图中不含账号密码或业务数据。</TD></TR><TR><TD ALIGN="LEFT">CloudBase技术支持表_state、_requests、_uploads不计入39张业务表。所有表卡和连线由PlantUML DOT模式渲染。</TD></TR></TABLE>'
     body.append(f'diagram_legend [pos="24,{-end/72:.3f}!", label=<{legend}>, fontsize=14];')
     body += ['}', '@enddot']
     return '\n'.join(body)

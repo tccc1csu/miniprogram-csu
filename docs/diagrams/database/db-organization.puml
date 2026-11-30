@@ -26,12 +26,20 @@ entity "会话\nsessions" as sessions {
   * user_id : text <<FK>>
   * expires_at : timestamp with time zone
 }
+entity "创建请求去重\nrequest_keys" as request_keys {
+  * user_id : text <<PK FK>>
+  * key : text <<PK>>
+  * digest : text
+  * result : jsonb
+  * created_at : timestamp with time zone
+}
+request_keys --> users : (user_id)
 sessions --> users : (user_id)
 users --> departments : (department_id)
 legend bottom
 箭头为外键依赖（指向被引用表），不是流程。
 * 非空；PK主键；FK外键。完整唯一与检查约束见数据字典。
-跨分区外键未全部显示，完整外键表列出所有79项。
+跨分区外键未全部显示，完整外键表列出所有80项。
 endlegend
 
 @enduml

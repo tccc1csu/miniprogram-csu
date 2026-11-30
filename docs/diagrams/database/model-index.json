@@ -1,14 +1,15 @@
 {
-  "tables": 38,
-  "columns": 214,
-  "foreignKeys": 79,
+  "tables": 39,
+  "columns": 220,
+  "foreignKeys": 80,
   "groups": {
     "organization": [
       "组织身份",
       [
         "departments",
         "users",
-        "sessions"
+        "sessions",
+        "request_keys"
       ]
     ],
     "publication": [

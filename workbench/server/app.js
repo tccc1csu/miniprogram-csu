@@ -1,3 +1,5 @@
+import {createOnce} from './idempotency.js';
+import {importArticle,importVersionPreview} from './article-import.js';
 import express from 'express';
 import multer from 'multer';
 import path from 'node:path';
@@ -6,7 +8,7 @@ import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import { ZodError } from 'zod';
 import { digest, publicUser, userForToken, login, canManage, canReportAll } from './auth.js';
 import { HttpError, id, requireThat, createTask, assignTask, submitVersion, reviewTask, publishTask, registerTask, listTasks, taskDetail, loadTask, assertView, submitSource, changeTaskTeachers, saveReportNote } from './domain.js';
-import { adjust, assertReporting, worklogs, workbook, saveView, seal } from './reports.js';
+import { adjust, confirmWorklogs, assertReporting, worklogs, workbook, saveView, seal } from './reports.js';
 import { createJob, jobAction, workflowOptions } from './jobs.js';
 import { updatePolicy } from './policy.js';
 import {addAnnotation} from './annotations.js';
@@ -20,7 +22,7 @@ const authToken=req=>req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/i
 const safeName=name=>{const b=Buffer.from(name,'latin1');const decoded=b.toString('utf8');return (decoded.includes('\uFFFD')?name:decoded).replace(/[\\/\x00-\x1f]/g,'_').slice(0,180)||'附件';};
 const sendWorkbook=(res,data)=>res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment('work-hours.xlsx').send(Buffer.from(data));
 
-export function createApp(db,{uploadDir=path.resolve(process.env.DATA_DIR||'.data','uploads'),quiet=false,staticDir=path.resolve('dist'),production=process.env.NODE_ENV==='production',databaseUploads=production,storage,jobs}={}){
+export function createApp(db,{uploadDir=path.resolve(process.env.DATA_DIR||'.data','uploads'),quiet=false,staticDir=path.resolve('dist'),articleFetcher,production=process.env.NODE_ENV==='production',databaseUploads=production,storage,jobs}={}){
  const app=express();app.disable('x-powered-by');
  app.use(express.json({limit:'1mb'}));
  app.use((req,res,next)=>{res.set('X-Content-Type-Options','nosniff');res.set('Referrer-Policy','no-referrer');next();});
@@ -78,7 +80,15 @@ export function createApp(db,{uploadDir=path.resolve(process.env.DATA_DIR||'.dat
  api.put('/workflow/duty',async(req,res)=>res.json(await saveRotation(db,req.user,req.body)));
  api.get('/inbox',async(req,res)=>res.json((await db.query('SELECT id,task_id,event,payload,created_at FROM outbox WHERE recipient_id=$1 ORDER BY created_at DESC LIMIT 150',[req.user.id])).rows));
  api.get('/tasks',async(req,res)=>res.json(await listTasks(db,req.user)));
- api.post('/tasks',async(req,res)=>res.status(201).json(await (!req.body?.kind||req.body.kind==='publication'?createTask(db,req.user,req.body):createJob(db,req.user,req.body))));
+ api.post('/tasks',async(req,res)=>res.status(201).json(await createOnce(db,req.user,req.body,!req.body?.kind||req.body.kind==='publication'?createTask:createJob)));
+ const imports=new Map();
+ api.post('/articles/import',async(req,res)=>{
+  const previous=imports.get(req.user.id);const now=Date.now();
+  requireThat(!previous||now-previous>3000,429,'请稍候再读取文章');imports.set(req.user.id,now);
+  if(imports.size>1000)for(const [key,time] of imports)if(now-time>60000)imports.delete(key);
+  res.json(await importArticle(req.body?.url,{fetcher:articleFetcher}));
+ });
+ api.post('/tasks/:id/preview',async(req,res)=>res.json(await importVersionPreview(db,req.user,req.params.id,req.body?.versionId,{fetcher:articleFetcher})));
  api.get('/tasks/:id',async(req,res)=>res.json(await taskDetail(db,req.user,req.params.id)));
  api.patch('/tasks/:id/report-note',async(req,res)=>res.json(await saveReportNote(db,req.user,req.params.id,req.body)));
  api.post('/tasks/:id/actions/:action',async(req,res)=>res.json(await jobAction(db,req.user,req.params.id,req.params.action,req.body)));
@@ -99,7 +109,7 @@ export function createApp(db,{uploadDir=path.resolve(process.env.DATA_DIR||'.dat
    const t=await loadTask(tx,taskId,true);
    const externalAllowed=u.role==='external'&&(t.creator_id===u.id||(t.open_registration&&new Date(t.deadline)>new Date()));
    requireThat(!t.archive_id,409,'已归档任务不可新增材料');
-   requireThat(externalAllowed||canManage(u,t.department_id)||t.assignee_id===u.id||(t.kind!=='publication'&&u.id===t.creator_id),403,'没有上传材料权限');
+   requireThat(externalAllowed||canManage(u,t.department_id)||t.assignee_id===u.id||u.id===t.creator_id,403,'没有上传材料权限');
      if(!storage&&!databaseUploads){await mkdir(uploadDir,{recursive:true});await writeFile(location,req.file.buffer,{flag:'wx'});written=true;}
    await tx.query('INSERT INTO files(id,task_id,owner_id,storage_name,name,size,sha256) VALUES($1,$2,$3,$4,$5,$6,$7)',[file.id,taskId,u.id,cloudKey||file.id,file.name,file.size,file.sha256]);
    if(!storage&&databaseUploads)await tx.query('INSERT INTO file_payloads(file_id,content) VALUES($1,$2)',[file.id,req.file.buffer]);
@@ -120,6 +130,7 @@ export function createApp(db,{uploadDir=path.resolve(process.env.DATA_DIR||'.dat
   res.attachment(f.name).type('application/octet-stream').sendFile(f.storage_name,{root:path.resolve(uploadDir)},err=>{if(err)next(err);});
  });
  api.get('/worklogs',async(req,res)=>res.json(await worklogs(db,req.user,req.query)));
+ api.post('/worklogs/confirmation',async(req,res)=>res.json(await confirmWorklogs(db,req.user,req.body)));
  api.patch('/worklogs/:id',async(req,res)=>res.json(await adjust(db,req.user,req.params.id,req.body)));
  api.get('/worklogs/:id/adjustments',async(req,res)=>{
   assertReporting(req.user);const scope=(await db.query('SELECT department_id,user_id FROM worklogs WHERE id=$1',[req.params.id])).rows[0];requireThat(scope,404,'条目不存在');

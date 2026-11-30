@@ -1,6 +1,6 @@
 # 当前PostgreSQL数据字典
 
-版本2.0；从应用迁移001–005构建隔离空库后读取pg_catalog。无业务数据、账号密码或连接串。38张业务表、214字段、79外键；不含迁移记录和云适配辅助表。
+版本2.0；从应用迁移001–006构建隔离空库后读取pg_catalog。无业务数据、账号密码或连接串。39张业务表、220字段、80外键；不含迁移记录和云适配辅助表。
 
 | 表 | 职责 | 字段数 |
 | --- | --- | --- |
@@ -27,13 +27,14 @@
 | registrations | 公开报名 | 5 |
 | reminders | 提醒去重 | 2 |
 | report_seals | 封存批次 | 6 |
+| request_keys | 创建请求去重 | 5 |
 | reviews | 审核事件 | 8 |
 | rule_revisions | 规则修订 | 3 |
 | saved_views | 个人报表视图 | 4 |
 | seal_rows | 封存行快照 | 3 |
 | sessions | 会话 | 3 |
 | task_reviewers | 审校岗位安排 | 2 |
-| tasks | 任务 | 16 |
+| tasks | 任务 | 17 |
 | teacher_delivery | 教师通知路由 | 3 |
 | users | 账号 | 8 |
 | version_annotations | 选区批注 | 10 |
@@ -638,6 +639,30 @@
 | --- | --- |
 | report_seals_pkey | CREATE UNIQUE INDEX report_seals_pkey ON public.report_seals USING btree (id) |
 
+## request_keys — 创建请求去重
+
+| 字段 | PostgreSQL类型 | 非空 | 默认表达式 |
+| --- | --- | --- | --- |
+| user_id | text | 是 | — |
+| key | text | 是 | — |
+| digest | text | 是 | — |
+| result | jsonb | 是 | — |
+| created_at | timestamp with time zone | 是 | now() |
+
+| 约束名 | 类型 | 定义 |
+| --- | --- | --- |
+| request_keys_user_id_fkey | 外键 | FOREIGN KEY (user_id) REFERENCES users(id) |
+| request_keys_created_at_not_null | n | NOT NULL created_at |
+| request_keys_digest_not_null | n | NOT NULL digest |
+| request_keys_key_not_null | n | NOT NULL key |
+| request_keys_result_not_null | n | NOT NULL result |
+| request_keys_user_id_not_null | n | NOT NULL user_id |
+| request_keys_pkey | 主键 | PRIMARY KEY (user_id, key) |
+
+| 索引 | 定义 |
+| --- | --- |
+| request_keys_pkey | CREATE UNIQUE INDEX request_keys_pkey ON public.request_keys USING btree (user_id, key) |
+
 ## reviews — 审核事件
 
 | 字段 | PostgreSQL类型 | 非空 | 默认表达式 |
@@ -800,6 +825,7 @@
 | config_version | integer | 是 | 1 |
 | reminder_hours | numeric(8,2) | 否 | — |
 | report_note | text | 是 | ''::text |
+| source_url | text | 是 | ''::text |
 
 | 约束名 | 类型 | 定义 |
 | --- | --- | --- |
@@ -820,6 +846,7 @@
 | tasks_number_not_null | n | NOT NULL number |
 | tasks_open_registration_not_null | n | NOT NULL open_registration |
 | tasks_report_note_not_null | n | NOT NULL report_note |
+| tasks_source_url_not_null | n | NOT NULL source_url |
 | tasks_title_not_null | n | NOT NULL title |
 | tasks_urgent_not_null | n | NOT NULL urgent |
 | tasks_pkey | 主键 | PRIMARY KEY (id) |

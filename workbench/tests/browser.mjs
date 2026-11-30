@@ -13,7 +13,7 @@ const db=await openDatabase({memory:true,url:null});
 let server,browser;
 try{
  await seed(db);
- const app=createApp(db,{uploadDir:path.join(data,'uploads')});
+ const app=createApp(db,{uploadDir:path.join(data,'uploads'),articleFetcher:async()=>new Response('<div id="js_content"><h2>公众号读取验收</h2><p>这是从受控测试页面读取的文章正文。</p></div>',{headers:{'content-type':'text/html'}})});
  server=await new Promise((resolve,reject)=>{const listener=app.listen(0,'127.0.0.1',()=>resolve(listener));listener.on('error',reject);});
  const address='http://127.0.0.1:'+server.address().port;
  const edge='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -31,6 +31,35 @@ try{
   await page.getByRole('button',{name:label,exact:true}).click();
   await wait(page.locator('nav[aria-label="主导航"]'));
  }
+ // Exercise the teacher entry and real form submit path; article bytes are a
+ // deterministic fixture so this UI regression never depends on WeChat access.
+ await signIn('一审老师');await page.getByRole('button',{name:'新建需求'}).click();
+ assert.equal(await page.getByLabel('业务类型').locator('option').count(),4);
+ await page.getByLabel('任务标题').fill('浏览器验收 · 老师临时转载');
+ await page.getByLabel('排版类型').selectOption('repost');
+ await page.getByLabel('公众号原文链接（转载可填）').fill('https://mp.weixin.qq.com/s/browser-fixture');
+ const reminder=page.getByLabel('提前提醒（小时）');assert.equal(await reminder.getAttribute('step'),'0.5');
+ await reminder.fill('0.5');
+ await page.getByRole('dialog').locator('form').evaluate(form=>{form.requestSubmit();form.requestSubmit();});
+ await wait(page.getByRole('heading',{name:'浏览器验收 · 老师临时转载'}));
+ const teacherRoute=new URL(page.url()).hash.slice(1);
+ const created=(await db.query('SELECT * FROM tasks WHERE title=$1',['浏览器验收 · 老师临时转载'])).rows;
+ assert.equal(created.length,1,'double submit created duplicate tasks');assert.equal(Number(created[0].reminder_hours),0.5);
+ await signIn('运营部长',teacherRoute);await page.getByRole('button',{name:'安排排版'}).click();
+ await page.getByRole('combobox',{name:'承接人',exact:true}).selectOption('member');
+ await page.getByLabel('审校部长 1').selectOption('minister');await page.getByLabel('审校部长 2').selectOption('minister2');
+ await page.getByRole('button',{name:'确认派发'}).click();await wait(page.getByRole('status').getByText('已安排排版'));
+ await signIn('排版干事',teacherRoute);await page.getByRole('button',{name:'提交稿件'}).click();
+ await page.getByLabel('公众号文章链接').fill('https://mp.weixin.qq.com/s/browser-fixture');
+ await page.getByRole('button',{name:'读取文章正文',exact:true}).click();
+ await wait(page.getByText('已载入富文本。编辑正文会改用纯文本预览。'));
+ assert.match(await page.getByRole('dialog').locator('textarea[name="body"]').inputValue(),/文章正文/);
+ await page.getByRole('button',{name:'提交内审'}).click();await wait(page.locator('.article-copy'));
+ assert.match(await page.locator('.article-copy').innerText(),/公众号读取验收/);
+ const info=page.locator('details').filter({has:page.locator('summary').filter({hasText:'任务信息与备注'})});
+ assert.equal(await info.getAttribute('open'),null,'task metadata must start collapsed');
+ assert.ok(await page.locator('.article-copy').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('details'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+ await page.screenshot({path:'artifacts/desktop-refinements.png',fullPage:true});
  await signIn('需求方');await page.getByRole('button',{name:'新建需求'}).click();
  await page.getByLabel('任务标题').fill(title);await page.getByLabel('需求说明').fill('浏览器验证，不使用真实任务。');
  await page.getByLabel('供稿与素材').setInputFiles({name:'供稿.txt',mimeType:'text/plain',buffer:Buffer.from('供稿材料')});
@@ -62,11 +91,21 @@ try{
   await signIn(label,route);
   await page.getByRole('button',{name:'处理审核'}).click();await wait(page.getByRole('dialog',{name:stage}));await page.getByLabel('审校意见').fill(stage+'通过');await page.getByRole('button',{name:'确认意见'}).click();await wait(page.getByRole('status').getByText('审核已通过'));
  }
- await signIn('排版干事',route);await page.getByRole('button',{name:'确认发布'}).click();await page.getByLabel('正式发布链接').fill('https://example.org/published');await page.getByRole('button',{name:'确认并自动归档'}).click();await wait(page.getByRole('link',{name:'正式发布成果'}));await wait(page.getByRole('heading',{name:'归档稿件'}));
+ await signIn('排版干事',route);await page.getByRole('button',{name:'确认发布'}).click();await page.getByLabel('正式发布链接').fill('https://example.org/published');await page.getByRole('button',{name:'确认并自动归档'}).click();await page.locator('summary').filter({hasText:'任务信息与备注'}).click();await wait(page.getByRole('link',{name:'正式发布成果'}));await wait(page.getByRole('heading',{name:'归档稿件'}));
  await page.screenshot({path:'artifacts/desktop-task.png',fullPage:true});
  await page.getByRole('link',{name:'成果档案',exact:true}).click();await page.getByLabel('按部门筛选档案').selectOption('operations');await page.getByLabel('按学期筛选档案').selectOption({index:1});await wait(page.getByRole('link',{name:title,exact:true}));
- await signIn('运营部长',route);await page.getByRole('button',{name:'编辑任务备注'}).click();await page.getByLabel('任务备注',{exact:true}).fill('浏览器验收备注');await page.getByRole('button',{name:'保存任务备注'}).click();await wait(page.getByText('浏览器验收备注',{exact:true}).first());
+ await signIn('运营部长',route);await page.locator('summary').filter({hasText:'任务信息与备注'}).click();await page.getByRole('button',{name:'编辑任务备注'}).click();await page.getByLabel('任务备注',{exact:true}).fill('浏览器验收备注');await page.getByRole('button',{name:'保存任务备注'}).click();await wait(page.getByText('浏览器验收备注',{exact:true}).first());
  await signIn('运营部长','reports');await wait(page.getByRole('heading',{name:'工时与报表'}));await page.getByRole('button',{name:'核定',exact:true}).first().click();await page.getByLabel('核定或调整原因').fill('经过浏览器复核');await page.getByRole('button',{name:'确认核定'}).click();await wait(page.getByRole('status').getByText('工时已核定'));
+ await page.getByLabel('搜索工时').fill(title);
+ const beforeBatch=(await db.query('SELECT id,effective_units FROM worklogs WHERE task_id=$1',[route.slice(5)])).rows;
+ assert.ok(beforeBatch.length>0);
+ await page.getByRole('button',{name:'取消核定',exact:true}).click();
+ await wait(page.getByRole('status').getByText(/已取消核定/));
+ assert.equal((await db.query('SELECT count(*)::int n FROM worklogs WHERE task_id=$1 AND confirmed=true',[route.slice(5)])).rows[0].n,0);
+ await page.getByRole('button',{name:'一键核定',exact:true}).click();
+ await wait(page.getByRole('status').getByText(/已核定/));
+ assert.equal((await db.query('SELECT count(*)::int n FROM worklogs WHERE task_id=$1 AND confirmed=false',[route.slice(5)])).rows[0].n,0);
+ assert.deepEqual((await db.query('SELECT id,effective_units FROM worklogs WHERE task_id=$1',[route.slice(5)])).rows,beforeBatch);
  await signIn('办公部','reports');await wait(page.getByRole('row').filter({hasText:title}).first());
  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'导出 Excel'}).click()]);assert.equal(download.suggestedFilename(),'work-hours.xlsx');
  await page.screenshot({path:'artifacts/desktop-reports.png',fullPage:true});
@@ -154,7 +193,7 @@ try{
  await page.getByLabel('教学周次').fill('12');
  await page.getByLabel('工时（小时）').fill('2.5');
  await page.getByRole('button',{name:'登记工时'}).click();
- await wait(page.getByRole('heading',{name:'登记信息'}));
+ await page.locator('summary').filter({hasText:'登记信息与备注'}).click();
  await wait(page.getByText('2.5 h',{exact:true}));
 
  const phone=await browser.newPage({viewport:{width:375,height:812},isMobile:true,deviceScaleFactor:2,hasTouch:true});phone.on('pageerror',e=>errors.push(e.message));

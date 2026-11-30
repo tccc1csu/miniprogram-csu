@@ -13,11 +13,11 @@ const internal = u => ['admin', 'minister', 'member'].includes(u?.role);
 const manage = (u, d) => u?.role === 'admin' || u?.role === 'minister' && u.departmentId === d;
 function canCreate(u, kind, linked = false) {
   if (!u) return false;
-  if (kind === 'publication') return u.role === 'external' || manage(u, 'operations') || linked && internal(u) && ['office', 'editorial'].includes(u.departmentId);
+  if (kind === 'publication') return ['external', 'teacher'].includes(u.role) || manage(u, 'operations') || linked && internal(u) && ['office', 'editorial'].includes(u.departmentId);
   if (kind === 'web_article') return u.role === 'admin' || internal(u) && u.departmentId === 'editorial';
-  if (kind === 'photo') return internal(u) || u.role === 'external';
+  if (kind === 'photo') return internal(u) || ['external', 'teacher'].includes(u.role);
   if (kind === 'design') return internal(u) || ['external', 'teacher'].includes(u.role);
-  if (kind === 'request') return ['external', 'admin'].includes(u.role) || manage(u, 'original');
+  if (kind === 'request') return ['external', 'admin', 'teacher'].includes(u.role) || manage(u, 'original');
   return kind === 'work_entry' && internal(u);
 }
 const finished = t => ['archived', 'recorded'].includes(t.state);
@@ -32,7 +32,7 @@ function capabilities(u, t) {
     submit: executor && ['awaiting_submission', 'returned', ...(publication ? ['internal'] : [])].includes(t.state),
     review: !!review, publish: publication && executor && t.state === 'awaiting_publish',
     teachers: publication && manager && active && t.state !== 'awaiting_publish',
-    upload: active && (u.role === 'external' ? !!t.canEditReportNote : manager || u.id === t.assignee_id || !publication && u.id === t.creator_id),
+    upload: active && (u.role === 'external' ? !!t.canEditReportNote : manager || u.id === t.assignee_id || u.id === t.creator_id),
     note: manager || u.id === t.assignee_id || u.id === t.creator_id || !!t.canEditReportNote,
     force: manager && active && t.kind !== 'work_entry',
     claim: t.kind === 'photo' && t.state === 'awaiting_assignment' && u.role === 'member' && u.departmentId === 'photography',
