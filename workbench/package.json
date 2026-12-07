@@ -10,8 +10,10 @@
     "db:seed": "node server/seed.js",
     "db:seed:acceptance": "node deployment/seed-cloud-acceptance.mjs",
     "db:check": "node deployment/check-db.mjs",
+    "prebuild": "node deployment/package-article-extension.mjs",
     "build": "vite build",
-    "test": "node --test --test-concurrency=1 tests/workflow.test.js tests/center.test.js tests/refinements.test.js && node tests/mobile-unification.mjs",
+    "test:layout": "node tests/article-layout-browser.mjs",
+    "test": "node --test --test-concurrency=1 tests/workflow.test.js tests/center.test.js tests/refinements.test.js tests/review-routing.test.js && node tests/mobile-unification.mjs",
     "test:mobile": "node tests/mobile-unification.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:cloud:acceptance": "node tests/cloud-acceptance.mjs"
@@ -33,6 +35,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^5.0.0",
     "concurrently": "^9.2.0",
+    "jszip": "^3.10.2",
     "playwright": "^1.56.0",
     "supertest": "^7.1.4",
     "vite": "^7.1.0"

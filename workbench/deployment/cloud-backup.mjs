@@ -16,12 +16,12 @@ export async function backupAndVerify(options,{directory}={}){
  for(const file of snapshot.tables.files){const bytes=await storage.get(file.storage_name);if(hash(bytes)!==file.sha256||bytes.length!==file.size)throw new Error('Attachment integrity check failed');
   if(directory){await mkdir(path.join(directory,'files'),{recursive:true});await writeFile(path.join(directory,'files',file.id),bytes,{flag:'wx',mode:0o600});}files++;
  }
- const verification=await verifyRestore(envelope);
+ const verification=await verifyRestore(envelope,{through:options.through});
  return {...verification,files,revision:snapshot.revision};
 }
-export async function verifyRestore(envelope){
+export async function verifyRestore(envelope,{through='008'}={}){
  if(envelope.format!=='youth-workbench-backup-v1'||hash(JSON.stringify(envelope.snapshot))!==envelope.sha256)throw new Error('Backup checksum mismatch');
- const {tables}=envelope.snapshot,db=await openDatabase({memory:true,url:null});
+ const {tables}=envelope.snapshot,db=await openDatabase({memory:true,url:null,through});
  try{
   const expected=(await db.query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename!='schema_migrations' ORDER BY tablename")).rows.map(r=>r.tablename);
   if(JSON.stringify(Object.keys(tables).sort())!==JSON.stringify(expected))throw new Error('Backup schema version mismatch');

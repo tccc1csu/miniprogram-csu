@@ -1,15 +1,17 @@
 # CloudBase 云托管运行与交付
 
-环境 `tccc-qncmzx-d0gxalbv77f0dae9f`，服务 `youth-media-workbench`，版本 **004，100% 流量**。
+环境 `tccc-qncmzx-d0gxalbv77f0dae9f`，服务 `youth-media-workbench`，版本 **008，100% 流量**。
 
 访问：https://youth-media-workbench-352447-7-1459171011.sh.run.tcloudbase.com
 
 2026-11-26 实测公开首页、`/api/v1/health`、登录、任务派发、附件上传下载、完成归档、工时和 Excel 均成功。真实浏览器完成登录并进入报表，无 localhost 请求。首次访问腾讯测试域名会有平台提示，点击“确定访问”。正式长期使用建议绑定学校已有且满足备案条件的域名。
 
+2026-12-07增量发布：老师当前阶段改派、兄弟供稿、多站署名、微信关联与排版扩展已部署。最新实测见[010验证](../specs/010-review-routing/validation.md)。历史测试日期和初始数据量保留为当时事实。
+
 ## 运行位置
 
 - React 与 Express：CloudBase 云托管，HOST=0.0.0.0，PORT=8080，min=0/max=1。
-- 权威关系数据：CloudBase PG 的私有 `youth_workbench` schema，38 张业务表，通过官方 HTTPS/RPC；不需要 DATABASE_URL、5432、VPC 或额外服务器。
+- 权威关系数据：CloudBase PG 的私有 `youth_workbench` schema，41 张业务表，通过官方 HTTPS/RPC；不需要 DATABASE_URL、5432、VPC 或额外服务器。
 - 账号会话和工时：同一云库；临时内存 SQL 工作副本仅执行原服务端业务校验，所有提交必须云库确认，容器磁盘无唯一生产数据。
 - 附件：PG 模式私有 bucket `workbench-private`，后端鉴权下载，大小/SHA256 校验。
 - 提醒：云事件函数 `workbench-scheduler`（Active），每分钟平台 timer 调用 `/api/v1/internal/jobs`；独立随机令牌鉴权，提醒去重，消息领取租约与失败重试。容器内计时器仅补充调度。已多次真实云函数调用成功；尚未人为强制缩到 0 做唤醒计时演练。

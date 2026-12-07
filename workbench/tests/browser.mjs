@@ -37,7 +37,7 @@ try{
  // Exercise the teacher entry and real form submit path; article bytes are a
  // deterministic fixture so this UI regression never depends on WeChat access.
  await signIn('一审老师');await page.getByRole('button',{name:'新建需求'}).click();
- assert.equal(await page.getByLabel('业务类型').locator('option').count(),4);
+ await page.getByLabel('业务类型').waitFor();assert.equal(await page.getByLabel('业务类型').locator('option').count(),5);
  await page.getByLabel('任务标题').fill('浏览器验收 · 老师临时转载');
  await page.getByLabel('排版类型').selectOption('repost');
  await page.getByLabel('公众号原文链接（转载可填）').fill('https://mp.weixin.qq.com/s/browser-fixture');
@@ -78,7 +78,7 @@ try{
   clipboardData.setData('text/plain','公众号读取验收从原文复制导入的正文。');
   element.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
  });
- await page.getByRole('button',{name:'提交内审'}).click();await wait(page.locator('.article-copy'));
+ await page.getByText('已载入富文本。编辑正文会改用纯文本预览。',{exact:true}).waitFor();await page.getByRole('button',{name:'提交内审'}).click();await wait(page.locator('.article-copy'));
  assert.match(await page.locator('.article-copy').innerText(),/公众号读取验收/);
  assert.match(await page.locator('.article-copy').innerText(),/从原文复制导入的正文/);
  assert.equal(await page.locator('.article-copy script').count(),0);
@@ -87,13 +87,13 @@ try{
  await signIn('运营部长',teacherRoute);
  await page.locator('.article-copy').evaluate(element=>{
   const range=document.createRange();range.selectNodeContents(element.querySelector('h2'));
-  window.getSelection().removeAllRanges();window.getSelection().addRange(range);
+  const selection=element.getRootNode().getSelection?.()||window.getSelection();selection.removeAllRanges();selection.addRange(range);document.dispatchEvent(new Event('selectionchange'));
  });
  await page.getByRole('button',{name:'添加批注'}).click();await page.getByLabel('批注意见').fill('复制导入后仍可审阅');
  await page.getByRole('button',{name:'保存批注'}).click();await wait(page.getByRole('button',{name:/复制导入后仍可审阅/}));
  const info=page.locator('details').filter({has:page.locator('summary').filter({hasText:'任务信息与备注'})});
  assert.equal(await info.getAttribute('open'),null,'task metadata must start collapsed');
- assert.ok(await page.locator('.article-copy').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('details'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+ assert.ok(await page.locator('.article-copy').evaluate(el=>!!(el.getRootNode().host.compareDocumentPosition(document.querySelector('details'))&Node.DOCUMENT_POSITION_FOLLOWING)));
  await page.screenshot({path:'artifacts/desktop-refinements.png',fullPage:true});
  await signIn('需求方');await page.getByRole('button',{name:'新建需求'}).click();
  await page.getByLabel('任务标题').fill(title);await page.getByLabel('需求说明').fill('浏览器验证，不使用真实任务。');
@@ -106,13 +106,13 @@ try{
  await page.getByRole('combobox',{name:'承接人',exact:true}).selectOption('member');await page.getByLabel('审校部长 1').selectOption('minister');await page.getByLabel('审校部长 2').selectOption('minister2');await page.getByRole('button',{name:'确认派发'}).click();await wait(page.getByRole('status').getByText('已安排排版'));
  await signIn('排版干事',route);await page.getByRole('button',{name:'提交稿件'}).click();await page.getByLabel('导入文章 HTML').setInputFiles({
   name:'公众号预览.html',mimeType:'text/html',buffer:Buffer.from('<main id="js_content"><h2>校运会</h2><p>活动顺利结束，感谢志愿者。</p></main>')
- });await page.getByRole('button',{name:'提交内审'}).click();await wait(page.getByRole('status').getByText('新版本已提交内审'));
+ });await page.getByText('已载入富文本。编辑正文会改用纯文本预览。',{exact:true}).waitFor();await page.getByRole('button',{name:'提交内审'}).click();await wait(page.getByRole('status').getByText('新版本已提交内审'));
  await signIn('运营部长',route);
  await wait(page.locator('.article-copy'));
  await page.locator('.article-copy').evaluate(element=>{
   const text=element.querySelector('h2').firstChild;
   const range=document.createRange();range.setStart(text,0);range.setEnd(text,3);
-  window.getSelection().removeAllRanges();window.getSelection().addRange(range);
+  const selection=element.getRootNode().getSelection?.()||window.getSelection();selection.removeAllRanges();selection.addRange(range);document.dispatchEvent(new Event('selectionchange'));
  });
  await page.getByRole('button',{name:'添加批注'}).click();
  await page.getByLabel('批注意见').fill('建议明确活动名称');
@@ -150,7 +150,7 @@ try{
  await page.getByLabel('业务类型').selectOption('web_article');
  await page.getByLabel('任务标题').fill(webTitle);
  await page.getByLabel('稿件名称').fill('校园活动报道');
- await page.getByLabel('投稿网站').fill('学工网');
+ await page.getByRole('checkbox',{name:'院网',exact:true}).uncheck();await page.getByRole('checkbox',{name:'升华网',exact:true}).uncheck();
  await page.getByRole('checkbox',{name:'采编部部长',exact:true}).check();
  await page.getByLabel('老师内容审校').selectOption('teacher');
  await page.getByRole('button',{name:'提交需求'}).click();

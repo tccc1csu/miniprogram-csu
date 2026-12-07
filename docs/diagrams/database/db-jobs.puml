@@ -34,6 +34,7 @@ entity "部门任务扩展\njobs" as jobs {
   source_department : text <<FK>>
   teacher_id : text <<FK>>
   * urgent_reason : text
+  * source_required : boolean
 }
 entity "预约资料\nbookings" as bookings {
   * task_id : text <<PK FK>>
@@ -47,6 +48,7 @@ entity "稿件站点行\narticle_lines" as article_lines {
   * site : text
   * original : boolean
   author_id : text <<FK>>
+  * author_label : text
 }
 entity "人工登记\nwork_entries" as work_entries {
   * task_id : text <<PK FK>>
@@ -68,7 +70,7 @@ work_entries --> tasks : (task_id)
 legend bottom
 箭头为外键依赖（指向被引用表），不是流程。
 * 非空；PK主键；FK外键。完整唯一与检查约束见数据字典。
-跨分区外键未全部显示，完整外键表列出所有80项。
+跨分区外键未全部显示，完整外键表列出所有81项。
 endlegend
 
 @enduml

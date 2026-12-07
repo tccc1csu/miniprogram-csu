@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "青年传媒中心 · 排版导入",
+  "version": "1.0.0",
+  "description": "把已打开的公众号正文与排版样式导入青年传媒中心工作台，由交稿人确认后提交。",
+  "permissions": ["scripting", "storage"],
+  "host_permissions": ["https://mp.weixin.qq.com/*", "https://youth-media-workbench-352447-7-1459171011.sh.run.tcloudbase.com/*", "http://127.0.0.1/*", "http://localhost/*"],
+  "background": {"service_worker": "background.js", "type": "module"},
+  "action": {"default_popup": "popup.html", "default_title": "导入公众号排版"},
+  "content_scripts": [{
+    "matches": [
+      "https://youth-media-workbench-352447-7-1459171011.sh.run.tcloudbase.com/*",
+      "http://127.0.0.1/*", "http://localhost/*"
+    ],
+    "js": ["bridge.js"], "run_at": "document_start", "all_frames": false
+  }]
+}

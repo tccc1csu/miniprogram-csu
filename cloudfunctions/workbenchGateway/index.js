@@ -1,15 +1,17 @@
 'use strict';
 // Transport only. Roles, task transitions and file access are enforced by the API.
 const ORIGIN = 'https://youth-media-workbench-352447-7-1459171011.sh.run.tcloudbase.com';
+const {createHash,createHmac,randomUUID}=require('node:crypto');
 const MAX_FILE = 3 * 1024 * 1024;
 const CHUNK = 192 * 1024;
 const key = '[A-Za-z0-9:_-]+';
 const routes = [
+  ['GET', /^\/auth\/wechat$/], ['POST', /^\/auth\/wechat\/(login|bind|unbind)$/],
   ['GET', /^\/health$/], ['POST', /^\/auth\/(login|logout)$/], ['GET', /^\/auth\/me$/],
   ['GET', /^\/(workflow\/options|tasks|inbox|worklogs)(\?[^#\s]*)?$/],
   ['POST', /^\/(tasks|articles\/import|worklogs\/confirmation)$/], ['GET', new RegExp('^/tasks/' + key + '$')],
   ['POST', new RegExp('^/tasks/' + key + '/(source|assign|versions|reviews|publish|register|files|preview)$')],
-  ['POST', new RegExp('^/tasks/' + key + '/actions/(assign|claim|submit|content|acceptance|force-archive)$')],
+  ['POST', new RegExp('^/tasks/' + key + '/actions/(assign|claim|submit|editorial|content|acceptance|force-archive)$')],
   ['PUT', new RegExp('^/tasks/' + key + '/teachers$')],
   ['PATCH', new RegExp('^/tasks/' + key + '/report-note$')],
   ['GET', new RegExp('^/files/' + key + '$')]
@@ -21,9 +23,20 @@ exports.main = async function main(event) {
     const method = event?.method || 'GET';
     if (typeof path !== 'string' || path.length > 2000 || !routes.some(([m, re]) => m === method && re.test(path)))
       return { statusCode: 403, data: { error: '此接口不支持移动访问' } };
-    if (!['/auth/login', '/health'].includes(path) && !/^[a-f0-9]{64}$/i.test(token || ''))
+    if (!['/auth/login', '/auth/wechat/login', '/health'].includes(path) && !/^[a-f0-9]{64}$/i.test(token || ''))
       return { statusCode: 401, data: { error: '请先登录' } };
     const header = { 'X-Client': 'miniprogram', ...(token ? { Authorization: 'Bearer ' + token } : {}) };
+    if(path==='/auth/wechat'||path.startsWith('/auth/wechat/')){
+      const secret=process.env.WECHAT_GATEWAY_SECRET;
+      if(!secret||secret.length<32)return {statusCode:503,data:{error:'微信关联尚未配置，请先使用账号密码登录'}};
+      const cloud=require('wx-server-sdk');cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});
+      const context=cloud.getWXContext();
+      if(!context.OPENID||!context.APPID)return {statusCode:403,data:{error:'请从微信小程序内关联账号'}};
+      const identity=Buffer.from(JSON.stringify({appId:context.APPID,openId:context.OPENID})).toString('base64url');
+      const time=String(Date.now()),nonce=randomUUID(),digest=x=>createHash('sha256').update(x).digest('hex');
+      const message=[method,path,digest(token||''),identity,time,nonce,digest(JSON.stringify(data??null))].join('\n');
+      Object.assign(header,{'X-WX-Identity':identity,'X-WX-Time':time,'X-WX-Nonce':nonce,'X-WX-Signature':createHmac('sha256',secret).update(message).digest('hex')});
+    }
     let body;
     if (file) {
       if (!path.endsWith('/files') || method !== 'POST' || typeof file.base64 !== 'string' || file.base64.length > 4 * MAX_FILE / 3 + 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(file.base64))

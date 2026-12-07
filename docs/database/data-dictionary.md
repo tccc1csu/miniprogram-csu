@@ -1,12 +1,12 @@
 # 当前PostgreSQL数据字典
 
-版本2.0；从应用迁移001–006构建隔离空库后读取pg_catalog。无业务数据、账号密码或连接串。39张业务表、220字段、80外键；不含迁移记录和云适配辅助表。
+版本2.2；从应用迁移001–008构建隔离空库后读取pg_catalog。无业务数据、账号密码或连接串。41张业务表、230字段、81外键；不含迁移记录和云适配辅助表。
 
 | 表 | 职责 | 字段数 |
 | --- | --- | --- |
 | adjustments | 核定审计 | 7 |
 | archives | 归档事实 | 5 |
-| article_lines | 稿件站点行 | 6 |
+| article_lines | 稿件站点行 | 7 |
 | assignments | 承接安排 | 5 |
 | bookings | 预约资料 | 3 |
 | departments | 部门 | 2 |
@@ -17,7 +17,7 @@
 | file_payloads | 附件兼容载荷 | 2 |
 | files | 附件元数据 | 8 |
 | flow_defaults | 默认承接 | 5 |
-| jobs | 部门任务扩展 | 7 |
+| jobs | 部门任务扩展 | 8 |
 | labor_rules | 工时规则 | 8 |
 | outbox | 通知发件箱 | 10 |
 | publication_defaults | 推文默认配置 | 6 |
@@ -37,9 +37,11 @@
 | tasks | 任务 | 17 |
 | teacher_delivery | 教师通知路由 | 3 |
 | users | 账号 | 8 |
-| version_annotations | 选区批注 | 10 |
+| version_annotations | 选区批注 | 12 |
 | version_files | 版本附件 | 2 |
 | versions | 稿件版本 | 9 |
+| wechat_bindings | 微信账号关联 | 4 |
+| wechat_nonces | 微信请求防重放 | 2 |
 | work_entries | 人工登记 | 4 |
 | workflow_policy | 政策版本 | 8 |
 | worklogs | 工时贡献 | 15 |
@@ -112,13 +114,14 @@
 | site | text | 是 | — |
 | original | boolean | 是 | — |
 | author_id | text | 否 | — |
+| author_label | text | 是 | ''::text |
 
 | 约束名 | 类型 | 定义 |
 | --- | --- | --- |
-| article_lines_check | 检查 | CHECK (((NOT original) OR (author_id IS NOT NULL))) |
 | article_lines_position_check | 检查 | CHECK (("position" > 0)) |
 | article_lines_author_id_fkey | 外键 | FOREIGN KEY (author_id) REFERENCES users(id) |
 | article_lines_task_id_fkey | 外键 | FOREIGN KEY (task_id) REFERENCES tasks(id) |
+| article_lines_author_label_not_null | n | NOT NULL author_label |
 | article_lines_original_not_null | n | NOT NULL original |
 | article_lines_position_not_null | n | NOT NULL "position" |
 | article_lines_site_not_null | n | NOT NULL site |
@@ -386,6 +389,7 @@
 | source_department | text | 否 | — |
 | teacher_id | text | 否 | — |
 | urgent_reason | text | 是 | ''::text |
+| source_required | boolean | 是 | false |
 
 | 约束名 | 类型 | 定义 |
 | --- | --- | --- |
@@ -395,6 +399,7 @@
 | jobs_task_id_fkey | 外键 | FOREIGN KEY (task_id) REFERENCES tasks(id) |
 | jobs_teacher_id_fkey | 外键 | FOREIGN KEY (teacher_id) REFERENCES users(id) |
 | jobs_review_mode_not_null | n | NOT NULL review_mode |
+| jobs_source_required_not_null | n | NOT NULL source_required |
 | jobs_task_id_not_null | n | NOT NULL task_id |
 | jobs_urgent_reason_not_null | n | NOT NULL urgent_reason |
 | jobs_pkey | 主键 | PRIMARY KEY (task_id) |
@@ -925,14 +930,17 @@
 | quote | text | 是 | — |
 | body | text | 是 | — |
 | created_at | timestamp with time zone | 是 | now() |
+| anchor_type | text | 是 | 'text'::text |
+| image_index | integer | 否 | — |
 
 | 约束名 | 类型 | 定义 |
 | --- | --- | --- |
-| version_annotations_check | 检查 | CHECK (((start_offset >= 0) AND (end_offset > start_offset))) |
+| version_annotations_anchor_check | 检查 | CHECK ((((anchor_type = 'text'::text) AND (image_index IS NULL) AND (start_offset >= 0) AND (end_offset > start_offset)) OR ((anchor_type = 'image'::text) AND (image_index >= 0) AND (start_offset = 0) AND (end_offset = 0)))) |
 | version_annotations_stage_check | 检查 | CHECK ((stage = ANY (ARRAY['editorial'::text, 'internal'::text, 'teacher1'::text, 'teacher2'::text]))) |
 | version_annotations_actor_id_fkey | 外键 | FOREIGN KEY (actor_id) REFERENCES users(id) |
 | version_annotations_task_id_version_id_fkey | 外键 | FOREIGN KEY (task_id, version_id) REFERENCES versions(task_id, id) |
 | version_annotations_actor_id_not_null | n | NOT NULL actor_id |
+| version_annotations_anchor_type_not_null | n | NOT NULL anchor_type |
 | version_annotations_body_not_null | n | NOT NULL body |
 | version_annotations_created_at_not_null | n | NOT NULL created_at |
 | version_annotations_end_offset_not_null | n | NOT NULL end_offset |
@@ -1006,6 +1014,47 @@
 | versions_pkey | CREATE UNIQUE INDEX versions_pkey ON public.versions USING btree (id) |
 | versions_task_id_id_key | CREATE UNIQUE INDEX versions_task_id_id_key ON public.versions USING btree (task_id, id) |
 | versions_task_id_number_key | CREATE UNIQUE INDEX versions_task_id_number_key ON public.versions USING btree (task_id, number) |
+
+## wechat_bindings — 微信账号关联
+
+| 字段 | PostgreSQL类型 | 非空 | 默认表达式 |
+| --- | --- | --- | --- |
+| app_id | text | 是 | — |
+| open_id | text | 是 | — |
+| user_id | text | 是 | — |
+| created_at | timestamp with time zone | 是 | now() |
+
+| 约束名 | 类型 | 定义 |
+| --- | --- | --- |
+| wechat_bindings_user_id_fkey | 外键 | FOREIGN KEY (user_id) REFERENCES users(id) |
+| wechat_bindings_app_id_not_null | n | NOT NULL app_id |
+| wechat_bindings_created_at_not_null | n | NOT NULL created_at |
+| wechat_bindings_open_id_not_null | n | NOT NULL open_id |
+| wechat_bindings_user_id_not_null | n | NOT NULL user_id |
+| wechat_bindings_pkey | 主键 | PRIMARY KEY (app_id, open_id) |
+| wechat_bindings_user_id_app_id_key | 唯一 | UNIQUE (user_id, app_id) |
+
+| 索引 | 定义 |
+| --- | --- |
+| wechat_bindings_pkey | CREATE UNIQUE INDEX wechat_bindings_pkey ON public.wechat_bindings USING btree (app_id, open_id) |
+| wechat_bindings_user_id_app_id_key | CREATE UNIQUE INDEX wechat_bindings_user_id_app_id_key ON public.wechat_bindings USING btree (user_id, app_id) |
+
+## wechat_nonces — 微信请求防重放
+
+| 字段 | PostgreSQL类型 | 非空 | 默认表达式 |
+| --- | --- | --- | --- |
+| nonce | text | 是 | — |
+| expires_at | timestamp with time zone | 是 | — |
+
+| 约束名 | 类型 | 定义 |
+| --- | --- | --- |
+| wechat_nonces_expires_at_not_null | n | NOT NULL expires_at |
+| wechat_nonces_nonce_not_null | n | NOT NULL nonce |
+| wechat_nonces_pkey | 主键 | PRIMARY KEY (nonce) |
+
+| 索引 | 定义 |
+| --- | --- |
+| wechat_nonces_pkey | CREATE UNIQUE INDEX wechat_nonces_pkey ON public.wechat_nonces USING btree (nonce) |
 
 ## work_entries — 人工登记
 

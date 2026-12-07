@@ -42,8 +42,8 @@
 
       <view class="card" wx:if="{{capabilities.teachers}}"><view class="card-title">调整指导老师</view>
         <picker mode="selector" range="{{teachers}}" range-key="name" value="{{teacher1Index}}" disabled="{{task.state==='teacher2'}}" bindchange="pickTeacher1"><view class="picker">一审：{{teachers[teacher1Index].name || '选择老师'}}{{task.state==='teacher2'?'（一审已完成）':''}}</view></picker>
-        <picker mode="selector" range="{{teachers}}" range-key="name" value="{{teacher2Index}}" bindchange="pickTeacher2"><view class="picker">二审：{{teachers[teacher2Index].name || '选择老师'}}</view></picker>
-        <button class="mini" disabled="{{busy}}" bindtap="setTeachers">保存审校安排</button>
+        <picker mode="selector" range="{{teachers}}" range-key="name" value="{{teacher2Index}}" disabled="{{user.role==='teacher'&&task.state==='teacher1'}}" bindchange="pickTeacher2"><view class="picker">二审：{{teachers[teacher2Index].name || '选择老师'}}</view></picker>
+        <textarea placeholder="改派原因（必填，保留原审核和批注）" maxlength="2000" data-field="routeReason" bindinput="input"/><button class="mini" disabled="{{busy}}" bindtap="setTeachers">保存审校安排</button>
       </view>
 
       <view class="card" wx:if="{{capabilities.claim}}"><view class="card-title">摄制轮转</view><view class="subtle">按任务进入轮转的先后顺序承接。</view><button type="primary" disabled="{{busy}}" bindtap="claim">承接此任务</button></view>

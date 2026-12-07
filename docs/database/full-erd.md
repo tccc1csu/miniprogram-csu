@@ -1,6 +1,6 @@
 # 完整ERD与外键索引
 
-完整大图把实际39张表、220个字段和80项外键放在同一画布；背景色只表示阅读分区，不是数据库schema。每张表只出现一次；跨区外键、同表自引用以及复合外键均保留。
+完整大图把实际41张表、230个字段和81项外键放在同一画布；背景色只表示阅读分区，不是数据库schema。每张表只出现一次；跨区外键、同表自引用以及复合外键均保留。
 
 - [SVG矢量大图](../diagrams/database/db-full.svg)：浏览器打开后放大查看。
 - [单页矢量PDF](../diagrams/database/db-full.pdf)：适合大幅打印及缩放阅读。
@@ -89,12 +89,13 @@
 | F069 | version_files | version_files_version_id_fkey | FOREIGN KEY (version_id) REFERENCES versions(id) |
 | F070 | versions | versions_author_id_fkey | FOREIGN KEY (author_id) REFERENCES users(id) |
 | F071 | versions | versions_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
-| F072 | work_entries | work_entries_person_id_fkey | FOREIGN KEY (person_id) REFERENCES users(id) |
-| F073 | work_entries | work_entries_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
-| F074 | work_entries | work_entries_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
-| F075 | workflow_policy | workflow_policy_updated_by_fkey | FOREIGN KEY (updated_by) REFERENCES users(id) |
-| F076 | worklogs | worklogs_department_id_fkey | FOREIGN KEY (department_id) REFERENCES departments(id) |
-| F077 | worklogs | worklogs_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
-| F078 | worklogs | worklogs_rule_version_fkey | FOREIGN KEY (rule_version) REFERENCES workflow_policy(version) |
-| F079 | worklogs | worklogs_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
-| F080 | worklogs | worklogs_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
+| F072 | wechat_bindings | wechat_bindings_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |
+| F073 | work_entries | work_entries_person_id_fkey | FOREIGN KEY (person_id) REFERENCES users(id) |
+| F074 | work_entries | work_entries_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
+| F075 | work_entries | work_entries_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
+| F076 | workflow_policy | workflow_policy_updated_by_fkey | FOREIGN KEY (updated_by) REFERENCES users(id) |
+| F077 | worklogs | worklogs_department_id_fkey | FOREIGN KEY (department_id) REFERENCES departments(id) |
+| F078 | worklogs | worklogs_rule_id_fkey | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
+| F079 | worklogs | worklogs_rule_version_fkey | FOREIGN KEY (rule_version) REFERENCES workflow_policy(version) |
+| F080 | worklogs | worklogs_task_id_fkey | FOREIGN KEY (task_id) REFERENCES tasks(id) |
+| F081 | worklogs | worklogs_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) |

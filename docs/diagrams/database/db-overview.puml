@@ -12,6 +12,8 @@ rectangle "departments" as t_departments
 rectangle "users" as t_users
 rectangle "sessions" as t_sessions
 rectangle "request_keys" as t_request_keys
+rectangle "wechat_bindings" as t_wechat_bindings
+rectangle "wechat_nonces" as t_wechat_nonces
 }
 package "推文闭环" as g1 {
 rectangle "tasks" as t_tasks
@@ -71,7 +73,7 @@ t_seal_rows --> t_worklogs
 t_files --> t_tasks
 t_outbox --> t_tasks
 legend bottom
-39张业务表完整分区清单；这里只保留主干关系。
-字段与80项外键见分区ER图及数据字典。
+41张业务表完整分区清单；这里只保留主干关系。
+字段与81项外键见分区ER图及数据字典。
 endlegend
 @enduml

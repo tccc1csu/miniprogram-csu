@@ -1,6 +1,6 @@
 # 软件设计说明书（SDD）
 
-版本2.1｜2026-11-30｜实现基线：workbench/server、workbench/src、miniprogram与workbenchGateway。
+版本2.2｜2026-12-07｜实现基线：workbench/server、workbench/src、miniprogram与workbenchGateway。
 
 ## 1 设计目标与结构
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ## 3 持久化设计
 
-以迁移001–006为业务结构基准，39张业务表、220字段、80外键；[数据字典](database/data-dictionary.md)完整列出PK/FK/UNIQUE/CHECK及索引，[完整ERD大图](diagrams/database/db-full.svg)列出全部表、字段和外键，可下载[单页矢量PDF](diagrams/database/db-full.pdf)；[外键索引](database/full-erd.md)逐项对应F编号。分区导航及分区ER图提供局部视图。生产schema为youth_workbench，额外_state、_requests、_uploads不计入业务表。
+以迁移001–008为业务结构基准，41张业务表、230字段、81外键；[数据字典](database/data-dictionary.md)完整列出PK/FK/UNIQUE/CHECK及索引，[完整ERD大图](diagrams/database/db-full.svg)列出全部表、字段和外键，可下载[单页矢量PDF](diagrams/database/db-full.pdf)；[外键索引](database/full-erd.md)逐项对应F编号。分区导航及分区ER图提供局部视图。生产schema为youth_workbench，额外_state、_requests、_uploads不计入业务表。
 
 任务没有可随意改写的status列。当前状态从任务类型、承接、最新阶段版本、审核及归档推导。版本与审核不可混成单一“审核状态”；两位审校岗位和实际审核事件分别持久化。工时保存规则与费率快照，封存行保留当时JSON结果。
 
@@ -48,7 +48,7 @@ PGlite在本地用于测试和开发；云端作为一次性SQL计算工作区�
 
 自动承接先查目标部门和类型的默认人，若没有则按部门有序成员队列及last_user_id选择下一位；手工安排覆盖可改的既有安排，默认配置可清除。duty_slots未用于当前业务。
 
-批注以清洗HTML得到的正文为基准，检查原文切片等于quote，再保存start_offset与end_offset；数字按JavaScript UTF-16代码单元解释。稿件新版本不复用旧坐标。
+文字批注以清洗HTML的正文为基准，检查切片等于quote，保存UTF-16偏移；图片批注验证当前快照内的image_index。两者均绑定当前版本、当前阶段与作者，新版本不搬用旧坐标。浏览器扩展从本人已打开的公众号页捕获DOM与计算样式；服务端再次清洗，网页以Shadow DOM隔离展示。
 
 公众号读取限HTTPS mp.weixin.qq.com/s及短链路径，逐跳验证、限制超时和响应体，提取js_content后复用清洗器并保存本站版本快照。不能绕过微信验证；读取失败保留手动粘贴或HTML导入。
 
@@ -68,7 +68,11 @@ request_keys以user_id与key联合主键保存创建摘要和结果，与创建�
 
 附件元数据保留任务、所有者、长度与SHA256；云端字节在私有workbench-private中。下载先验权再检查哈希。外部只能下载本人材料。对象准备、完成与回收支持异常恢复，避免把实例临时磁盘当持久化。
 
-## 7 部署、运行与演进
+## 7 本轮扩展设计
+
+老师路由改派、前置供稿、多站署名、HMAC微信身份与MV3排版导入的设计及安全边界见[本轮设计和验收](implementation/08-review-layout.md)。wechat_bindings按AppID/OpenID唯一并约束同一账号每AppID仅一项绑定；wechat_nonces记录短期防重放随机数。article_lines.author_label仅为网站署名，author_id可空且仅用于明确的内部作者计时。jobs.source_required标识供稿前置，图片锚点追加于version_annotations。
+
+## 8 部署、运行与演进
 
 CloudBase云托管提供网页和API，云PG与私有对象存储提供独立持久化。小程序借旧环境的薄网关接入权威后端，需在2026-12-11试用到期前续期或迁移网关。配置与回退见[部署说明](../workbench/deployment/mini-unification.md)。
 

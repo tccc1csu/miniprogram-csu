@@ -1,5 +1,5 @@
 import {createOnce} from './idempotency.js';
-import {importArticle,importVersionPreview} from './article-import.js';
+import {importArticle,importVersionPreview,prepareArticle} from './article-import.js';
 import express from 'express';
 import multer from 'multer';
 import path from 'node:path';
@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import { ZodError } from 'zod';
 import { digest, publicUser, userForToken, login, canManage, canReportAll } from './auth.js';
+import {verifyWechatRequest,wechatLogin,wechatStatus,bindWechat} from './wechat-auth.js';
 import { HttpError, id, requireThat, createTask, assignTask, submitVersion, reviewTask, publishTask, registerTask, listTasks, taskDetail, loadTask, assertView, submitSource, changeTaskTeachers, saveReportNote } from './domain.js';
 import { adjust, confirmWorklogs, assertReporting, worklogs, workbook, saveView, seal } from './reports.js';
 import { createJob, jobAction, workflowOptions } from './jobs.js';
@@ -24,7 +25,7 @@ const sendWorkbook=(res,data)=>res.type('application/vnd.openxmlformats-officedo
 
 export function createApp(db,{uploadDir=path.resolve(process.env.DATA_DIR||'.data','uploads'),quiet=false,staticDir=path.resolve('dist'),articleFetcher,production=process.env.NODE_ENV==='production',databaseUploads=production,storage,jobs}={}){
  const app=express();app.disable('x-powered-by');
- app.use(express.json({limit:'1mb'}));
+ app.use(express.json({limit:'3mb'}));
  app.use((req,res,next)=>{res.set('X-Content-Type-Options','nosniff');res.set('Referrer-Policy','no-referrer');next();});
  const api=express.Router(), upload=multer({storage:multer.memoryStorage(),limits:{fileSize:12*1024*1024,files:1}});
  if(db.middleware)api.use((req,res,next)=>req.path==='/internal/jobs'?next():db.middleware(req,res,next));
@@ -50,6 +51,11 @@ export function createApp(db,{uploadDir=path.resolve(process.env.DATA_DIR||'.dat
   res.json(req.get('X-Client')==='miniprogram'?result:{user:result.user});
  });
  api.use(async(req,res,next)=>{
+  if(req.path==='/auth/wechat'||req.path.startsWith('/auth/wechat/'))req.wechat=await verifyWechatRequest(db,req);
+  next();
+ });
+ api.post('/auth/wechat/login',async(req,res)=>res.json(await wechatLogin(db,req.wechat)));
+ api.use(async(req,res,next)=>{
   const token=authToken(req);req.user=token?await userForToken(db,token):null;requireThat(req.user,401,'请先登录');
   db.authorize?.({session:digest(token),id:req.user.id,role:req.user.role,department_id:req.user.department_id,payable:req.user.payable});
   if(!['GET','HEAD','OPTIONS'].includes(req.method)&&!req.headers.authorization?.match(/^Bearer [a-f0-9]{64}$/i)){
@@ -59,6 +65,9 @@ export function createApp(db,{uploadDir=path.resolve(process.env.DATA_DIR||'.dat
   res.set('Cache-Control','no-store');next();
  });
  api.get('/auth/me',(req,res)=>res.json(publicUser(req.user)));
+ api.get('/auth/wechat',async(req,res)=>res.json(await wechatStatus(db,req.user,req.wechat)));
+ api.post('/auth/wechat/bind',async(req,res)=>res.json(await bindWechat(db,req.user,req.wechat,req.body)));
+ api.post('/auth/wechat/unbind',async(req,res)=>res.json(await bindWechat(db,req.user,req.wechat,req.body,true)));
  api.post('/auth/logout',async(req,res)=>{await db.query('DELETE FROM sessions WHERE token_hash=$1',[digest(authToken(req))]);res.clearCookie(cookieName,{path:'/',sameSite:'strict',secure:production});res.json({ok:true});});
  api.get('/people',async(req,res)=>{
   requireThat(canManage(req.user),403,'仅运营部可查排版成员');
@@ -82,6 +91,7 @@ export function createApp(db,{uploadDir=path.resolve(process.env.DATA_DIR||'.dat
  api.get('/tasks',async(req,res)=>res.json(await listTasks(db,req.user)));
  api.post('/tasks',async(req,res)=>res.status(201).json(await createOnce(db,req.user,req.body,!req.body?.kind||req.body.kind==='publication'?createTask:createJob)));
  const imports=new Map();
+ api.post('/articles/prepare',async(req,res)=>res.json(prepareArticle(req.body?.previewHtml)));
  api.post('/articles/import',async(req,res)=>{
   const previous=imports.get(req.user.id);const now=Date.now();
   requireThat(!previous||now-previous>3000,429,'请稍候再读取文章');imports.set(req.user.id,now);

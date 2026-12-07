@@ -32,11 +32,13 @@
 ## 功能
 
 - 六部门协作：推文、采编办公、摄影预约、设计、部门需求及例外工作登记。
-- 分阶段审校：外部源稿先采编审核，排版后运营内部审校，两位不同老师依次一二审；网页支持按稿件版本选区批注。
+- 分阶段审校：外部源稿先采编审核，排版后运营内部审校，两位不同老师依次一二审；老师可附原因转交当前待审阶段；网页保留HTML排版，支持按版本选文和图片批注。
 - 自动归档：正常完成同事务归档并只计一次工时；强制关闭留原因且不自动计时，教师与外部只留业务记录。
 - 灵活分配：可选默认承接、按任务先后轮转和手动调整。
 - 工时结算：规则版本、核定原因与审计、任务备注、可配置列和视图、Excel导出及不可变封存快照。
 - 手机布局：保留蓝色卡片和首页／协作广场／我的三底栏，按身份直接办理同一业务。
+
+排版导入：[下载浏览器扩展](https://youth-media-workbench-352447-7-1459171011.sh.run.tcloudbase.com/downloads/article-layout-extension.zip) · [安装与使用](extensions/article-layout/README.md)。仅交稿人安装；审校老师直接在网页使用批注。小程序“我的”支持关联微信，已关联后可快捷登录。
 
 ## 文档
 
@@ -45,9 +47,9 @@
 | 课程完整稿（业务→需求→分析→设计） | [课程作业合并稿](docs/course-assignment.md) |
 | 软件需求／设计／测试 | [SRS](docs/SRS.md) · [SDD](docs/SDD.md) · [STD](docs/STD.md) |
 | 用例及需求追踪 | [33个用例规约](docs/requirements/system-use-case-specifications.md) · [追踪矩阵](docs/requirements/traceability.md) |
-| 当前数据库与接口 | [38表字段字典](docs/database/data-dictionary.md) · [完整外键](docs/database/foreign-key-relations.md) · [HTTP接口](docs/design/api-contracts.md) |
+| 当前数据库与接口 | [41表字段字典](docs/database/data-dictionary.md) · [完整外键](docs/database/foreign-key-relations.md) · [HTTP接口](docs/design/api-contracts.md) |
 | 长期业务依据与确认决定 | [BIZ-RULES-FULL](workbench/背景文件/BIZ-RULES-FULL.md) · [decisions](workbench/specs/decisions.md) |
-| Spec Kit与本轮验证 | [008文档更新](workbench/specs/008-course-documentation/) · [007两端统一](workbench/specs/007-mini-unification/) |
+| Spec Kit与本轮验证 | [010本轮修订](workbench/specs/010-review-routing/) · [008文档更新](workbench/specs/008-course-documentation/) · [007两端统一](workbench/specs/007-mini-unification/) |
 | 部署、环境迁移与回退 | [两端部署说明](workbench/deployment/mini-unification.md) |
 | 全部文档 | [文档导航](docs/README.md) |
 
@@ -88,6 +90,6 @@ CloudBase云托管运行网页与API，通过HTTPS/PostgREST及受控RPC访问Cl
 
 微信机器人和订阅消息尚未接通，当前提供站内消息与真实发送状态；小程序正式版未提交审核／发布，真机完整闭环和云端大文件专项验证仍待完成。
 
-小程序当前借用旧关联环境的薄网关；该环境试用期 **2026-12-11 到期**，需在此前续期或迁移网关。权威数据位于环境 `tccc-qncmzx-d0gxalbv77f0dae9f`，本次文档更新未改动云端数据。
+小程序当前借用旧关联环境的薄网关；该环境试用期 **2026-12-11 到期**，需在此前续期或迁移网关。权威数据位于环境 `tccc-qncmzx-d0gxalbv77f0dae9f`，2026-12-07已执行增量结构迁移并发布008版本，迁移前备份和恢复校验通过。
 
 旧文档数据库、旧附件和线上旧 `api` 云函数保持原状。根 `server/`、`cloudfunctions/api/` 与 [docs/history](docs/history/) 是历史资料；当前运行逻辑以 `workbench/server` 为准，当前文档以本页链接为准。不要将 `.env`、`.data`、私有密码或开发者配置提交到Git。

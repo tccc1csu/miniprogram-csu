@@ -4,6 +4,9 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html vite.config.js ./
 COPY src ./src
+COPY public ./public
+COPY deployment/package-article-extension.mjs ./deployment/package-article-extension.mjs
+COPY extensions/article-layout /extensions/article-layout
 RUN npm run build && npm prune --omit=dev
 
 FROM node:24-bookworm-slim

@@ -13,7 +13,7 @@ const isInternal=u=>['member','minister','admin'].includes(u.role);
 const manages=(u,d)=>u.role==='admin'||u.role==='minister'&&u.departmentId===d;
 export const workflowChoices=u=>Object.keys(kinds).filter(kind=>{
  if(kind==='publication')return ['external','teacher'].includes(u.role)||manages(u,'operations');
- if(kind==='web_article')return u.role==='admin'||u.departmentId==='editorial';
+ if(kind==='web_article')return isInternal(u)||['external','teacher'].includes(u.role);
  if(kind==='photo')return isInternal(u)||['external','teacher'].includes(u.role);
  if(kind==='request')return ['admin','external','teacher'].includes(u.role)||manages(u,'original');
  return kind==='design'||isInternal(u);
@@ -35,6 +35,7 @@ export function CreateWorkflow({user,onClose,onCreated,parent,initialKind}){
  const {departments=[],people=[],rules=[],sites=[]}=options.data||{};
  const writers=people.filter(x=>x.department_id==='editorial');
  const teachers=people.filter(x=>x.role==='teacher');
+ const sourceArticle=kind==='web_article'&&!(user.role==='admin'||user.departmentId==='editorial');
  const eligible=people.filter(x=>x.role!=='teacher'&&(x.id===user.id||manages(user,x.department_id))&&(!parent?.id||parent.kind!=='manual'||x.department_id===parent.department_id));
  const entryDepartment=eligible.find(x=>x.id===person)?.department_id;
  const currentRule=rules.find(x=>x.id===Number(rule));
@@ -43,9 +44,9 @@ export function CreateWorkflow({user,onClose,onCreated,parent,initialKind}){
   const input={kind,title:data.get('title'),notes:data.get('notes'),deadline:toISO(data.get('deadline')),reminderHours:optionalNumber(data.get('reminder'))};
   if(kind==='publication')Object.assign(input,{layoutType:data.get('type'),openRegistration:data.has('open'),linkedTaskId:parent?.id,sourceUrl:data.get('sourceUrl')||''});
   if(kind==='web_article')Object.assign(input,{
-   reviewerIds:data.getAll('reviewers'),teacherId:data.get('teacher')||undefined,
-   lines:lines.map(({key,original})=>({title:data.get('article-'+key),site:data.get('site-'+key)||undefined,
-    original,authorId:original?data.get('author-'+key):undefined}))
+   reviewerIds:sourceArticle?[]:data.getAll('reviewers'),teacherId:sourceArticle?undefined:data.get('teacher')||undefined,
+   lines:lines.map(({key,original})=>({title:data.get('article-'+key),sites:data.getAll('site-'+key),authorLabel:data.get('label-'+key),
+    original,authorId:original&&!sourceArticle?data.get('author-'+key)||undefined:undefined}))
   });
   if(kind==='photo')Object.assign(input,{location:data.get('location'),contact:data.get('contact'),urgentReason:data.get('urgentReason')});
   if(kind==='request')Object.assign(input,{departmentId:department,ruleId:optionalNumber(rule)});
@@ -55,6 +56,7 @@ export function CreateWorkflow({user,onClose,onCreated,parent,initialKind}){
   const task=await api('/tasks',setBody('POST',{...input,requestKey:requestKeys.current.get(signature)}));
   try{
    const fileIds=await sendFiles(task.id,data.getAll('files'));
+   if(sourceArticle&&(data.get('sourceBody')?.trim()||fileIds.length))await api('/tasks/'+task.id+'/source',setBody('POST',{body:data.get('sourceBody')||'',fileIds}));
    if(kind==='publication'&&user.role==='external'&&(data.get('body')?.trim()||data.get('previewHtml')||fileIds.length)){
     await api('/tasks/'+task.id+'/source',setBody('POST',{body:data.get('body'),previewUrl:data.get('preview')||'',previewHtml:data.get('previewHtml'),fileIds}));
    }
@@ -72,20 +74,22 @@ export function CreateWorkflow({user,onClose,onCreated,parent,initialKind}){
     <label>公众号原文链接（转载可填）<input type="url" name="sourceUrl" placeholder="https://mp.weixin.qq.com/s/…"/></label>
     {manages(user,'operations')&&<label className="check"><input type="checkbox" name="open"/>开放兄弟组织报名</label>}</>}
    {kind==='web_article'&&<>
+    {sourceArticle&&<p className="inline-msg">兄弟部门供稿先由采编部审核，通过后进入办公部挂网协同。</p>}
     {lines.map((line,index)=><fieldset className="workflow-fieldset" key={line.key}>
      <legend>稿件 {index+1}</legend>
      <label>稿件名称<input required name={'article-'+line.key}/></label>
-     <div className="form-grid"><label>投稿网站<input name={'site-'+line.key} list="article-sites" placeholder="留空使用三个默认网站"/></label>
-      <label>稿件类型<select value={line.original?'original':'repost'} onChange={e=>setLines(rows=>rows.map(r=>r.key===line.key?{...r,original:e.target.value==='original'}:r))}><option value="original">原创</option><option value="repost">转载</option></select></label></div>
-     {line.original&&<label>写稿人<select required name={'author-'+line.key} defaultValue={user.departmentId==='editorial'?user.id:''}><option value="">请选择采编成员</option>{personOptions(writers)}</select></label>}
+     <fieldset><legend>投稿网站（可多选）</legend>{sites.map(site=><label className="check" key={site}><input type="checkbox" name={'site-'+line.key} value={site} defaultChecked/>{site}</label>)}</fieldset>
+     <label>稿件类型<select value={line.original?'original':'repost'} onChange={e=>setLines(rows=>rows.map(r=>r.key===line.key?{...r,original:e.target.value==='original'}:r))}><option value="original">原创</option><option value="repost">转载</option></select></label>
+     <label>网站署名（写稿人）<input required name={'label-'+line.key} maxLength={180} placeholder="可填写中心外作者或联合署名" defaultValue={user.departmentId==='editorial'?user.name:''}/></label>
+     {line.original&&!sourceArticle&&<label>作者工时归属<select name={'author-'+line.key} defaultValue={user.departmentId==='editorial'?user.id:''}><option value="">外部作者 / 不自动计作者工时</option>{personOptions(writers)}</select></label>}
      {lines.length>1&&<Btn type="button" kind="quiet" onClick={()=>setLines(rows=>rows.filter(r=>r.key!==line.key))}>移除此稿件</Btn>}
     </fieldset>)}
-    <datalist id="article-sites">{sites.map(s=><option key={s} value={s}/>)}</datalist>
     <Btn type="button" icon={Plus} disabled={lines.length>=50} onClick={()=>setLines(rows=>[...rows,{key:rows.at(-1).key+1,original:true}])}>添加稿件</Btn>
-    <fieldset className="workflow-fieldset"><legend>审校人员</legend>
+    {!sourceArticle&&<><fieldset className="workflow-fieldset"><legend>审校人员</legend>
      {[...writers.filter(p=>p.role==='minister'),...teachers].map(p=><label className="check" key={p.id}><input type="checkbox" name="reviewers" value={p.id}/>{p.name}</label>)}
     </fieldset>
-    <label>老师内容审校<select name="teacher"><option value="">本单不设老师内容审校</option>{personOptions(teachers)}</select></label>
+    <label>老师内容审校<select name="teacher"><option value="">本单不设老师内容审校</option>{personOptions(teachers)}</select></label></>}
+    {sourceArticle&&<label>供稿正文或说明<textarea name="sourceBody" rows="6" placeholder="也可以上传稿件附件"/></label>}
    </>}
    {kind==='photo'&&<><div className="form-grid"><label>拍摄地点<input name="location" required/></label><label>联系人及联系方式<input name="contact" required/></label></div><label>加急说明<input name="urgentReason" placeholder="选填"/></label><p className="subtle">离预约不足 {options.data?.policy.photo_window??48} 小时，按加急计。</p></>}
    {kind==='request'&&<><label>承接部门<select value={department} onChange={e=>{setDepartment(e.target.value);setRule('');}}>{deptOptions(requestDepts)}</select></label>
@@ -125,7 +129,8 @@ export function JobDetail({detail,user,refresh,onLinked}){
  const mayAssign=manager&&(t.state==='awaiting_assignment'||t.automatic&&t.state==='awaiting_submission'&&!t.version);
  const mayClaim=t.kind==='photo'&&t.state==='awaiting_assignment'&&user.role==='member'&&user.departmentId==='photography'&&new Date(t.deadline)>new Date();
  const maySubmit=(manager||t.assignee_id===user.id)&&['awaiting_submission','returned'].includes(t.state);
- const mayReview=t.state==='content'&&t.teacher_id===user.id||t.state==='acceptance'&&(manager||t.kind==='web_article'&&manages(user,'editorial'));
+ const maySource=t.source_required&&['source_pending','source_returned'].includes(t.state)&&(t.creator_id===user.id||user.role==='admin'||t.canEditReportNote);
+ const mayReview=t.state==='editorial'&&manages(user,'editorial')||t.state==='content'&&t.teacher_id===user.id||t.state==='acceptance'&&(manager||t.kind==='web_article'&&manages(user,'editorial'));
  const mayForce=manager&&!['archived','recorded'].includes(t.state);
  const mayLink=t.kind==='web_article'&&t.state==='archived'&&!t.archive_reason&&!linked.some(l=>l.kind==='publication')&&(user.role==='admin'||isInternal(user)&&['office','editorial','operations'].includes(user.departmentId));
  const supplementReviewer=(t.kind==='design'&&t.complexity==='complex'||t.kind==='request'&&t.source_department==='original')
@@ -145,10 +150,11 @@ export function JobDetail({detail,user,refresh,onLinked}){
   <LinkBtn to={href('tasks')} kind="quiet" icon={ArrowLeft}>任务中心</LinkBtn>
   <Heading title={t.title} desc={t.number+' · '+kinds[t.kind]}>
    <Badge task={t}/>
+   {maySource&&<Btn kind="primary" onClick={()=>setMode('source')}>提交采编供稿</Btn>}
    {mayAssign&&<Btn kind="primary" icon={Plus} onClick={()=>setMode('assign')}>{t.automatic?'更换承接人':'安排承接'}</Btn>}
    {mayClaim&&<Btn kind="primary" onClick={()=>setMode('claim')}>抢单</Btn>}
    {maySubmit&&<Btn kind="primary" icon={FileText} onClick={()=>setMode('submit')}>{submitLabel}</Btn>}
-   {mayReview&&<Btn kind="primary" icon={Check} onClick={()=>setMode('review')}>{t.state==='content'?'内容审校':'处理验收'}</Btn>}
+   {mayReview&&<Btn kind="primary" icon={Check} onClick={()=>setMode('review')}>{t.state==='editorial'?'采编内容审核':t.state==='content'?'内容审校':'处理验收'}</Btn>}
    {mayLink&&<Btn icon={Plus} onClick={()=>setMode('link')}>创建关联推文</Btn>}
    {mayLog&&<Btn onClick={()=>setMode('log')}>补登任务工时</Btn>}
    {mayForce&&<Btn kind="quiet" icon={Archive} onClick={()=>setMode('force')}>强制归档</Btn>}
@@ -157,7 +163,7 @@ export function JobDetail({detail,user,refresh,onLinked}){
   {t.archive_reason&&<div className="inline-msg">强制归档 · 工时未自动核算。{t.archive_reason}</div>}
   <div className="detail-columns"><div>
 
-   {!entry&&user.role!=='external'&&<section className="panel">
+   {!entry&&<section className="panel">
     <div className="panel-head"><h2>{t.state==='archived'?'归档成果':'交付成果'}</h2>
      {!!versions.length&&<select aria-label="成果版本" value={current.id} onChange={e=>setSelected(e.target.value)}>{versions.map(v=><option key={v.id} value={v.id}>第 {v.number} 版</option>)}</select>}</div>
     {current?<><span className="subtle">{current.author_name} · {cnTime(current.created_at)}</span><p className="prose">{current.body}</p><FileList files={current.files}/></>:<p className="subtle">尚未提交成果</p>}
@@ -190,7 +196,8 @@ export function JobDetail({detail,user,refresh,onLinked}){
   {mode==='submit'&&<Dialog title={submitLabel} onClose={()=>setMode('')}><ActionForm label={submitLabel} onSubmit={async d=>{
    const fileIds=await sendFiles(t.id,d.getAll('files'));await action('submit',{body:d.get('body'),fileIds},'成果已提交');setSelected('');
   }}><label>{needsContent?'待审稿件说明':'结果说明'}<textarea name="body" rows="5" defaultValue={current?.body}/></label><label>成果文件或截图<input name="files" type="file" multiple/></label><p className="subtle">结果说明与成果附件至少填写或上传一项。</p></ActionForm></Dialog>}
-  {mode==='review'&&<Dialog title={t.state==='content'?'内容审校':'成果验收'} onClose={()=>setMode('')}><ActionForm label="确认意见" onSubmit={d=>action(t.state,{versionId:t.version.id,decision:d.get('decision'),reason:d.get('reason')},d.get('decision')==='reject'?'已退回原承接人':t.state==='acceptance'?'已验收并自动归档':'内容审校已通过')}>
+  {mode==='source'&&<Dialog title="提交采编供稿" onClose={()=>setMode('')}><ActionForm label="送采编审核" onSubmit={async d=>{const fileIds=await sendFiles(t.id,d.getAll('files'));await api('/tasks/'+t.id+'/source',setBody('POST',{body:d.get('body'),fileIds}));finish('供稿已送采编审核');}}><label>供稿正文或说明<textarea name="body" rows="7" defaultValue={versions.find(v=>v.phase==='source')?.body}/></label><label>稿件附件<input name="files" type="file" multiple/></label></ActionForm></Dialog>}
+  {mode==='review'&&<Dialog title={t.state==='editorial'?'采编内容审核':t.state==='content'?'内容审校':'成果验收'} onClose={()=>setMode('')}><ActionForm label="确认意见" onSubmit={d=>action(t.state,{versionId:(t.state==='editorial'?t.source:t.version).id,decision:d.get('decision'),reason:d.get('reason')},d.get('decision')==='reject'?'已退回修改':t.state==='acceptance'?'已验收并自动归档':'内容审校已通过')}>
    <label>审核结果<select name="decision"><option value="approve">通过</option><option value="reject">退回修改</option></select></label><label>审核意见<textarea name="reason" rows="4" placeholder="退回时必填"/></label>
   </ActionForm></Dialog>}
   {mode==='force'&&<ForceArchive task={t} onClose={()=>setMode('')} onDone={()=>finish('已强制归档')}/>}
@@ -205,10 +212,10 @@ export function InboxView({version}){
  return <><Heading title="我的通知"/><Feedback {...remote}/>{remote.data?.length?<ul className="seal-list">{remote.data.map(n=><li key={n.id}><Bell size={18}/><div><a className="row-link" href={href('task/'+n.task_id)}>{n.payload.title}</a><small>{n.payload.message} · {cnTime(n.created_at)}</small></div></li>)}</ul>:remote.data&&<Empty title="暂无通知"/>}</>;
 }
 
-export function TeacherFields({teachers,ids=[],lockFirst=false}){
+export function TeacherFields({teachers,ids=[],lockFirst=false,lockSecond=false}){
  return <div className="form-grid">{[0,1].map(i=><label key={i}>{i===0?'一审指导老师':'二审指导老师'}
-  {i===0&&lockFirst&&<input type="hidden" name="teacher1" value={ids[0]||''}/>}
-  <select required name={'teacher'+(i+1)} defaultValue={ids[i]||''} disabled={i===0&&lockFirst}>
+  {(i===0?lockFirst:lockSecond)&&<input type="hidden" name={'teacher'+(i+1)} value={ids[i]||''}/>}
+  <select required name={'teacher'+(i+1)} defaultValue={ids[i]||''} disabled={i===0?lockFirst:lockSecond}>
    <option value="">请选择老师</option>{personOptions(teachers)}
   </select></label>)}</div>;
 }

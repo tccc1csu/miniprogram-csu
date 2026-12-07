@@ -52,7 +52,11 @@ export async function loadTask(tx,taskId,lock=false){
    for(const stage of ['teacher1','teacher2'])t[stage+'_name']=teachers.find(teacher=>teacher.id===t[stage+'_id'])?.name;
   }
  }else if(t.kind!=='work_entry'){
-  Object.assign(t,(await tx.query('SELECT review_mode,rule_id,complexity,source_department,teacher_id,urgent_reason FROM jobs WHERE task_id=$1',[taskId])).rows[0]);
+  Object.assign(t,(await tx.query('SELECT review_mode,rule_id,complexity,source_department,teacher_id,urgent_reason,source_required FROM jobs WHERE task_id=$1',[taskId])).rows[0]);
+  if(t.source_required){
+   t.source=(await tx.query("SELECT * FROM versions WHERE task_id=$1 AND phase='source' ORDER BY number DESC LIMIT 1",[taskId])).rows[0];
+   if(t.source)t.source_review=(await tx.query("SELECT * FROM reviews WHERE version_id=$1 AND stage='editorial'",[t.source.id])).rows[0];
+  }
  }
  t.state=t.kind==='publication'?deriveState(t):t.kind==='work_entry'?'recorded':jobState(t);
  t.stateLabel=t.kind==='publication'?stateLabels[t.state]:t.state==='recorded'?'已登记':jobLabels[t.state];
@@ -66,7 +70,7 @@ export async function canView(tx,u,t){
  if(['admin','teacher'].includes(u.role)||u.department_id===t.department_id||u.id===t.creator_id||u.id===t.assignee_id||t.reviewers.some(r=>r.id===u.id))return true;
  const internal=['minister','member'].includes(u.role);
  if(internal&&t.source_department===u.department_id)return true;
- if(t.kind==='publication'&&t.source_required&&canManage(u,'editorial'))return true;
+ if(t.source_required&&canManage(u,'editorial'))return true;
  if(internal&&u.department_id==='operations'&&t.kind==='web_article'){
   if((await tx.query("SELECT 1 FROM tasks WHERE linked_task_id=$1 AND kind='publication'",[t.id])).rows.length)return true;
  }
@@ -198,15 +202,23 @@ export async function assignTask(db,u,taskId,input){
  });
 }
 export async function changeTaskTeachers(db,user,taskId,input){
- const data=z.object({teacherIds:teacherPair}).parse(input);
+ const data=z.object({teacherIds:teacherPair,reason:text.min(1).max(2000),expectedTeacherIds:teacherPair,expectedVersionId:text.min(1).nullable()}).parse(input);
  return db.transaction(async tx=>{
   const task=await loadTask(tx,taskId,true);
-  requireThat(task.kind==='publication'&&canManage(user,'operations'),403,'仅运营部长或管理员可调整老师');
+  const manager=canManage(user,'operations');
+  const currentTeacher=user.role==='teacher'&&['teacher1','teacher2'].includes(task.state)&&task[task.state+'_id']===user.id;
+  requireThat(task.kind==='publication'&&(manager||currentTeacher),403,'仅当前审核老师、运营部长或管理员可改派');
   requireThat(!task.archive_id&&task.state!=='awaiting_publish',409,'审校已完成');
-  if(task.state==='teacher2')requireThat(task.teacher1_id===data.teacherIds[0],409,'已完成一审，不能更换一审老师');
+  requireThat((task.version?.id??null)===data.expectedVersionId&&task.teacher1_id===data.expectedTeacherIds[0]&&task.teacher2_id===data.expectedTeacherIds[1],409,'版本或审核老师已变化，请刷新后改派');
+  for(const [index,stage] of ['teacher1','teacher2'].entries()){
+   const completed=task.reviews.some(r=>r.stage===stage&&r.decision==='approve');
+   requireThat(!completed||task[stage+'_id']===data.teacherIds[index],409,'已完成的审核阶段不能更换老师');
+   requireThat(manager||stage===task.state||task[stage+'_id']===data.teacherIds[index],403,'老师只能改派当前审核阶段');
+  }
+  const before=[task.teacher1_name,task.teacher2_name].join('、');
   await saveTeacherPair(tx,task.id,data.teacherIds);
   const next=await loadTask(tx,task.id);
-  await event(tx,task.id,user,'调整两审老师',[next.teacher1_name,next.teacher2_name].join('、'));
+  await event(tx,task.id,user,'调整两审老师',before+' → '+[next.teacher1_name,next.teacher2_name].join('、')+'；原因：'+data.reason);
   if(['teacher1','teacher2'].includes(next.state))await notifyReview(tx,next,'route:'+id(),await currentRecipients(tx,next),next.stateLabel);
   return next;
  });
@@ -291,7 +303,7 @@ export async function listTasks(db,u){
        ($2='minister' AND (t.department_id=$3 OR $3='office'))))
   OR (t.kind!='work_entry' AND (
    $2='teacher' OR t.creator_id=$1 OR t.department_id=$3 OR j.source_department=$3 OR a.assignee_id=$1
-   OR ($2='minister' AND $3='editorial' AND EXISTS(SELECT 1 FROM publication_routing p WHERE p.task_id=t.id AND p.source_required))
+   OR ($2='minister' AND $3='editorial' AND (j.source_required OR EXISTS(SELECT 1 FROM publication_routing p WHERE p.task_id=t.id AND p.source_required)))
    OR EXISTS(SELECT 1 FROM task_reviewers r WHERE r.task_id=t.id AND r.user_id=$1)
    OR EXISTS(SELECT 1 FROM events e WHERE e.task_id=t.id AND e.actor_id=$1)
    OR ($3='operations' AND t.kind='web_article' AND EXISTS(SELECT 1 FROM tasks p WHERE p.linked_task_id=t.id AND p.kind='publication'))
@@ -320,10 +332,11 @@ export async function taskDetail(db,u,taskId){
   for(const version of versions)version.files=(await db.query(`SELECT f.id,f.name,f.size FROM version_files vf JOIN files f ON f.id=vf.file_id
    WHERE vf.version_id=$1 AND f.owner_id=$2`,[version.id,u.id])).rows;
   const reviews=t.source_required?(await db.query("SELECT r.*,u.name actor_name FROM reviews r JOIN users u ON u.id=r.actor_id WHERE r.task_id=$1 AND r.stage='editorial' ORDER BY r.created_at",[taskId])).rows:[];
-  return {...extra,task:externalTask(t,t.creator_id===u.id),files,versions,reviews,annotations:t.source_required?await listAnnotations(db,taskId,{sourceOnly:true}):[],events:[],registrations:[],contributions:[]};
+  if(t.kind==='web_article')extra.lines=(await db.query('SELECT position,title,site,original,author_label AS author_name FROM article_lines WHERE task_id=$1 ORDER BY position',[taskId])).rows;
+  return {...extra,task:externalTask(t,t.creator_id===u.id),files,versions,reviews,annotations:t.kind==='publication'&&t.source_required?await listAnnotations(db,taskId,{sourceOnly:true}):[],events:[],registrations:[],contributions:[]};
  }
  if(t.kind==='work_entry')extra.entry=(await db.query('SELECT w.*,u.name FROM work_entries w JOIN users u ON u.id=w.person_id WHERE w.task_id=$1',[taskId])).rows[0];
- if(t.kind==='web_article')extra.lines=(await db.query('SELECT l.*,u.name author_name FROM article_lines l LEFT JOIN users u ON u.id=l.author_id WHERE task_id=$1 ORDER BY position',[taskId])).rows;
+ if(t.kind==='web_article')extra.lines=(await db.query('SELECT l.*,l.author_label author_name,u.name credited_name FROM article_lines l LEFT JOIN users u ON u.id=l.author_id WHERE task_id=$1 ORDER BY position',[taskId])).rows;
  const linked=(await db.query('SELECT id,title,number,kind FROM tasks WHERE linked_task_id=$1 OR id=$2 ORDER BY created_at',[taskId,t.linked_task_id])).rows;
  extra.linked=[];
  for(const candidate of linked)if(await canView(db,u,await loadTask(db,candidate.id)))extra.linked.push(candidate);

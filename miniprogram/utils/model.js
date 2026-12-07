@@ -14,7 +14,7 @@ const manage = (u, d) => u?.role === 'admin' || u?.role === 'minister' && u.depa
 function canCreate(u, kind, linked = false) {
   if (!u) return false;
   if (kind === 'publication') return ['external', 'teacher'].includes(u.role) || manage(u, 'operations') || linked && internal(u) && ['office', 'editorial'].includes(u.departmentId);
-  if (kind === 'web_article') return u.role === 'admin' || internal(u) && u.departmentId === 'editorial';
+  if (kind === 'web_article') return internal(u) || ['external','teacher'].includes(u.role);
   if (kind === 'photo') return internal(u) || ['external', 'teacher'].includes(u.role);
   if (kind === 'design') return internal(u) || ['external', 'teacher'].includes(u.role);
   if (kind === 'request') return ['external', 'admin', 'teacher'].includes(u.role) || manage(u, 'original');
@@ -27,11 +27,11 @@ function capabilities(u, t) {
   const manager = manage(u, t.department_id), executor = manager || u.id === t.assignee_id, active = !finished(t), publication = t.kind === 'publication';
   const review = publication ? t.state === 'editorial' && manage(u, 'editorial') || t.state === 'internal' && (u.role === 'admin' || (t.reviewers || []).some(r => r.id === u.id)) || ['teacher1', 'teacher2'].includes(t.state) && u.role === 'teacher' && t[t.state + '_id'] === u.id : t.state === 'content' && u.role === 'teacher' && t.teacher_id === u.id || t.state === 'acceptance' && (manager || t.kind === 'web_article' && manage(u, 'editorial'));
   return {
-    source: publication && ['source_pending', 'source_returned'].includes(t.state) && (t.canEditReportNote || u.id === t.creator_id || u.role === 'admin'),
+    source: (publication || t.kind==='web_article') && ['source_pending', 'source_returned'].includes(t.state) && (t.canEditReportNote || u.id === t.creator_id || u.role === 'admin'),
     assign: manager && (t.state === 'awaiting_assignment' || t.state === 'awaiting_submission' && (publication || t.automatic && !t.version)),
     submit: executor && ['awaiting_submission', 'returned', ...(publication ? ['internal'] : [])].includes(t.state),
-    review: !!review, publish: publication && executor && t.state === 'awaiting_publish',
-    teachers: publication && manager && active && t.state !== 'awaiting_publish',
+    review: !!review || t.kind==='web_article' && t.state==='editorial' && manage(u,'editorial'), publish: publication && executor && t.state === 'awaiting_publish',
+    teachers: publication && (manager || u.role==='teacher' && ['teacher1','teacher2'].includes(t.state) && t[t.state+'_id']===u.id) && active && t.state !== 'awaiting_publish',
     upload: active && (u.role === 'external' ? !!t.canEditReportNote : manager || u.id === t.assignee_id || u.id === t.creator_id),
     note: manager || u.id === t.assignee_id || u.id === t.creator_id || !!t.canEditReportNote,
     force: manager && active && t.kind !== 'work_entry',

@@ -516,17 +516,17 @@ def build_database():
     schema=json.loads((ROOT/'database/runtime-schema.json').read_text(encoding='utf-8'))
     tables=schema['tables']
     labels=dict(zip(
-      'departments users sessions tasks task_reviewers assignments files versions version_files reviews registrations registration_files publications archives worklogs adjustments saved_views report_seals seal_rows events outbox workflow_policy labor_rules rule_revisions jobs bookings article_lines work_entries duty_slots reminders publication_routing publication_defaults teacher_delivery version_annotations flow_defaults duty_rotation duty_rotation_members file_payloads request_keys'.split(),
-      '部门 账号 会话 任务 审校岗位安排 承接安排 附件元数据 稿件版本 版本附件 审核事件 公开报名 报名附件 发布事实 归档事实 工时贡献 核定审计 个人报表视图 封存批次 封存行快照 任务审计 通知发件箱 政策版本 工时规则 规则修订 部门任务扩展 预约资料 稿件站点行 人工登记 历史时段表 提醒去重 推文教师路由 推文默认配置 教师通知路由 选区批注 默认承接 轮转指针 轮转成员 附件兼容载荷 创建请求去重'.split()))
+      'departments users sessions tasks task_reviewers assignments files versions version_files reviews registrations registration_files publications archives worklogs adjustments saved_views report_seals seal_rows events outbox workflow_policy labor_rules rule_revisions jobs bookings article_lines work_entries duty_slots reminders publication_routing publication_defaults teacher_delivery version_annotations flow_defaults duty_rotation duty_rotation_members file_payloads request_keys wechat_bindings wechat_nonces'.split(),
+      '部门 账号 会话 任务 审校岗位安排 承接安排 附件元数据 稿件版本 版本附件 审核事件 公开报名 报名附件 发布事实 归档事实 工时贡献 核定审计 个人报表视图 封存批次 封存行快照 任务审计 通知发件箱 政策版本 工时规则 规则修订 部门任务扩展 预约资料 稿件站点行 人工登记 历史时段表 提醒去重 推文教师路由 推文默认配置 教师通知路由 选区批注 默认承接 轮转指针 轮转成员 附件兼容载荷 创建请求去重 微信账号关联 微信请求防重放'.split()))
     groups={
-      'organization':('组织身份',['departments','users','sessions','request_keys']),
+      'organization':('组织身份',['departments','users','sessions','request_keys','wechat_bindings','wechat_nonces']),
       'publication':('推文闭环',['tasks','task_reviewers','assignments','versions','reviews','publications','archives','publication_routing']),
       'materials':('材料与批注',['tasks','versions','files','version_files','version_annotations','registrations','registration_files','file_payloads']),
       'jobs':('六部门任务',['tasks','jobs','bookings','article_lines','work_entries','departments']),
       'accounting':('工时与结算',['tasks','worklogs','adjustments','saved_views','report_seals','seal_rows','users']),
       'policy':('政策与默认值',['workflow_policy','labor_rules','rule_revisions','publication_defaults','teacher_delivery','flow_defaults','users']),
       'rotation':('轮转与通知',['tasks','assignments','duty_rotation','duty_rotation_members','duty_slots','reminders','outbox','events','users'])}
-    text='# 当前PostgreSQL数据字典\n\n版本2.0；从应用迁移001–006构建隔离空库后读取pg_catalog。无业务数据、账号密码或连接串。39张业务表、220字段、80外键；不含迁移记录和云适配辅助表。\n\n'
+    text='# 当前PostgreSQL数据字典\n\n版本2.2；从应用迁移001–008构建隔离空库后读取pg_catalog。无业务数据、账号密码或连接串。41张业务表、230字段、81外键；不含迁移记录和云适配辅助表。\n\n'
     text+=table(['表','职责','字段数'],[(t['name'],labels[t['name']],len(t['columns'])) for t in tables])
     relations=[]
     for t in tables:
@@ -536,7 +536,7 @@ def build_database():
         text+='\n'+table(['索引','定义'],[(c['name'],c['definition']) for c in t['indexes']])
         relations.extend((t['name'],c['target'],c['definition']) for c in t['constraints'] if c['type']=='f')
     write('database/data-dictionary.md',text)
-    write('database/foreign-key-relations.md','# 当前外键关系\n\n以下80项来自实际迁移后的pg_constraint。复合外键保持列顺序，不能拆成无约束的普通关联。\n\n'+table(['来源表','目标表','完整约束'],relations))
+    write('database/foreign-key-relations.md','# 当前外键关系\n\n以下81项来自实际迁移后的pg_constraint。复合外键保持列顺序，不能拆成无约束的普通关联。\n\n'+table(['来源表','目标表','完整约束'],relations))
     byname={t['name']:t for t in tables}
     from build_full_erd import build_full_erd
     build_full_erd(tables, labels, write, table)
@@ -555,13 +555,13 @@ def build_database():
             if source in names and target in names:
                 cols=definition.split('REFERENCES')[0].replace('FOREIGN KEY','').strip()
                 body+=source+' --> '+target+' : '+cols+'\n'
-        body+='legend bottom\n箭头为外键依赖（指向被引用表），不是流程。\n* 非空；PK主键；FK外键。完整唯一与检查约束见数据字典。\n跨分区外键未全部显示，完整外键表列出所有80项。\nendlegend\n'
+        body+='legend bottom\n箭头为外键依赖（指向被引用表），不是流程。\n* 非空；PK主键；FK外键。完整唯一与检查约束见数据字典。\n跨分区外键未全部显示，完整外键表列出所有81项。\nendlegend\n'
         diagram('database/db-'+slug,body,'D 数据层：'+label)
     overview='left to right direction\n'
     for i,(slug,(label,names)) in enumerate(groups.items()):
         overview+='package "'+label+'" as g'+str(i)+' {\n'+'\n'.join('rectangle "'+n+'" as t_'+n for n in names if n not in [x for _,(_,ns) in list(groups.items())[:i] for x in ns])+'\n}\n'
     overview+='t_tasks --> t_users : 发起人\nt_tasks --> t_workflow_policy : 规则版本\nt_versions --> t_tasks\nt_reviews --> t_versions\nt_archives --> t_tasks\nt_worklogs --> t_tasks\nt_adjustments --> t_worklogs\nt_seal_rows --> t_worklogs\nt_files --> t_tasks\nt_outbox --> t_tasks\n'
-    overview+='legend bottom\n39张业务表完整分区清单；这里只保留主干关系。\n字段与80项外键见分区ER图及数据字典。\nendlegend'
+    overview+='legend bottom\n41张业务表完整分区清单；这里只保留主干关系。\n字段与81项外键见分区ER图及数据字典。\nendlegend'
     diagram('database/db-overview',overview,'D 当前关系数据库分区总览')
     write('diagrams/database/model-index.json',json.dumps({'tables':len(tables),'columns':sum(len(t['columns']) for t in tables),'foreignKeys':len(relations),'groups':groups},ensure_ascii=False,indent=2))
     text='''
@@ -569,13 +569,13 @@ def build_database():
 
 ## D.1 数据层的精化
 
-当前生产权威数据为CloudBase PostgreSQL环境tccc-qncmzx-d0gxalbv77f0dae9f，业务schema为youth_workbench。云托管通过HTTPS/PostgREST与受控RPC访问，不依赖微型规格未开放的PG TCP连接。本地空库重放相同001–006迁移，用于提取结构与测试，不承载云端权威数据。
+当前生产权威数据为CloudBase PostgreSQL环境tccc-qncmzx-d0gxalbv77f0dae9f，业务schema为youth_workbench。云托管通过HTTPS/PostgREST与受控RPC访问，不依赖微型规格未开放的PG TCP连接。本地空库重放相同001–008迁移，用于提取结构与测试，不承载云端权威数据。
 
-业务层实际有39张表、220字段、80外键。结构化关系、复合唯一键、外键和检查约束负责底层一致性；岗位资格、当前审核阶段与计时规则由服务端协调验证。用例与表是多对多关系，不能把每个业务用例直接变成一张表。
+业务层实际有41张表、230字段、81外键。结构化关系、复合唯一键、外键和检查约束负责底层一致性；岗位资格、当前审核阶段与计时规则由服务端协调验证。用例与表是多对多关系，不能把每个业务用例直接变成一张表。
 
 ### 完整物理关系大图
 
-下图在同一画布列出39张实际业务表、220字段及80项外键。每表只出现一次，按业务领域着色，跨区域外键和复合外键均保留。F编号对应字段与关系线，精确定义见[大图外键索引](../database/full-erd.md)。
+下图在同一画布列出41张实际业务表、230字段及81项外键。每表只出现一次，按业务领域着色，跨区域外键和复合外键均保留。F编号对应字段与关系线，精确定义见[大图外键索引](../database/full-erd.md)。
 
 [打开SVG原图](../diagrams/database/db-full.svg) · [单页矢量PDF](../diagrams/database/db-full.pdf) · [PNG](../diagrams/database/db-full.png) · [PlantUML源](../diagrams/database/db-full.puml)
 
@@ -635,4 +635,4 @@ if __name__=='__main__':
     build_cases()
     build_analysis()
     build_database()
-    print('Generated',len(CAT),'use cases and analysis sequences; database 39 tables / 80 FKs.')
+    print('Generated',len(CAT),'use cases and analysis sequences; database 41 tables / 81 FKs.')

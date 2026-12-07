@@ -143,7 +143,7 @@ try {
   assert.equal((await db.query('SELECT base_units FROM worklogs WHERE task_id=$1', [entry.id])).rows[0].base_units, 15000);
   assert.equal(model.canCreate(external, 'publication'), true);
   assert.equal(model.canCreate(external, 'work_entry'), false);
-  assert.equal(model.canCreate(await login('minister'), 'web_article'), false);
+  assert.equal(model.canCreate(await login('minister'), 'web_article'), true);
 
   api.setSession('a'.repeat(64));
   await assert.rejects(api.request('/auth/me'), error => error.status === 401);

@@ -1,13 +1,15 @@
 {
-  "source": "workbench/server/migrations/001.sql–006.sql",
-  "generated": "2026-11-30",
+  "source": "workbench/server/migrations/001.sql–008.sql",
+  "generated": "2026-12-07",
   "migrationSha256": {
     "001.sql": "4eec1bcc7ad755555c92192b49a0048ea02c790a8e76c2802313b692cc3e6419",
     "002.sql": "f30cf87edece72f29a234240126e0fa5bb08b83d2b4b48be3683a8de2577c703",
     "003.sql": "40d29144a4ef780ca1c3e8e4c3e852eb3b2904f3e92759951bbda49f551ea5d6",
     "004.sql": "44918ff1bec29828ef230e5b64e465de3e4886bfcc4ae3ea10fb63e18e98a7bb",
     "005.sql": "12dc9e05228f7de9999f8969f144831138df15a2172ca7238b60da87ea32a3f4",
-    "006.sql": "d5c242ac820c4f747dc9c96c576fa44d01d16bc9249b455c5538dfe3194d8714"
+    "006.sql": "d5c242ac820c4f747dc9c96c576fa44d01d16bc9249b455c5538dfe3194d8714",
+    "007.sql": "d5b16f225d4c477033d1222ae4f5f075ef73036c7820ab29af58db0d642cbb5e",
+    "008.sql": "fec35ec3e4b1d48a954a4c8c521ae6d0d36230a325b3ba0e153b91bacaee4880"
   },
   "tables": [
     {
@@ -274,15 +276,15 @@
           "type": "text",
           "not_null": false,
           "default_value": null
+        },
+        {
+          "name": "author_label",
+          "type": "text",
+          "not_null": true,
+          "default_value": "''::text"
         }
       ],
       "constraints": [
-        {
-          "name": "article_lines_check",
-          "type": "c",
-          "definition": "CHECK (((NOT original) OR (author_id IS NOT NULL)))",
-          "target": null
-        },
         {
           "name": "article_lines_position_check",
           "type": "c",
@@ -300,6 +302,12 @@
           "type": "f",
           "definition": "FOREIGN KEY (task_id) REFERENCES tasks(id)",
           "target": "tasks"
+        },
+        {
+          "name": "article_lines_author_label_not_null",
+          "type": "n",
+          "definition": "NOT NULL author_label",
+          "target": null
         },
         {
           "name": "article_lines_original_not_null",
@@ -1263,6 +1271,12 @@
           "type": "text",
           "not_null": true,
           "default_value": "''::text"
+        },
+        {
+          "name": "source_required",
+          "type": "boolean",
+          "not_null": true,
+          "default_value": "false"
         }
       ],
       "constraints": [
@@ -1300,6 +1314,12 @@
           "name": "jobs_review_mode_not_null",
           "type": "n",
           "definition": "NOT NULL review_mode",
+          "target": null
+        },
+        {
+          "name": "jobs_source_required_not_null",
+          "type": "n",
+          "definition": "NOT NULL source_required",
           "target": null
         },
         {
@@ -3301,13 +3321,25 @@
           "type": "timestamp with time zone",
           "not_null": true,
           "default_value": "now()"
+        },
+        {
+          "name": "anchor_type",
+          "type": "text",
+          "not_null": true,
+          "default_value": "'text'::text"
+        },
+        {
+          "name": "image_index",
+          "type": "integer",
+          "not_null": false,
+          "default_value": null
         }
       ],
       "constraints": [
         {
-          "name": "version_annotations_check",
+          "name": "version_annotations_anchor_check",
           "type": "c",
-          "definition": "CHECK (((start_offset >= 0) AND (end_offset > start_offset)))",
+          "definition": "CHECK ((((anchor_type = 'text'::text) AND (image_index IS NULL) AND (start_offset >= 0) AND (end_offset > start_offset)) OR ((anchor_type = 'image'::text) AND (image_index >= 0) AND (start_offset = 0) AND (end_offset = 0))))",
           "target": null
         },
         {
@@ -3332,6 +3364,12 @@
           "name": "version_annotations_actor_id_not_null",
           "type": "n",
           "definition": "NOT NULL actor_id",
+          "target": null
+        },
+        {
+          "name": "version_annotations_anchor_type_not_null",
+          "type": "n",
+          "definition": "NOT NULL anchor_type",
           "target": null
         },
         {
@@ -3627,6 +3665,132 @@
         {
           "name": "versions_task_id_number_key",
           "definition": "CREATE UNIQUE INDEX versions_task_id_number_key ON public.versions USING btree (task_id, number)"
+        }
+      ]
+    },
+    {
+      "name": "wechat_bindings",
+      "columns": [
+        {
+          "name": "app_id",
+          "type": "text",
+          "not_null": true,
+          "default_value": null
+        },
+        {
+          "name": "open_id",
+          "type": "text",
+          "not_null": true,
+          "default_value": null
+        },
+        {
+          "name": "user_id",
+          "type": "text",
+          "not_null": true,
+          "default_value": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "default_value": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "wechat_bindings_user_id_fkey",
+          "type": "f",
+          "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+          "target": "users"
+        },
+        {
+          "name": "wechat_bindings_app_id_not_null",
+          "type": "n",
+          "definition": "NOT NULL app_id",
+          "target": null
+        },
+        {
+          "name": "wechat_bindings_created_at_not_null",
+          "type": "n",
+          "definition": "NOT NULL created_at",
+          "target": null
+        },
+        {
+          "name": "wechat_bindings_open_id_not_null",
+          "type": "n",
+          "definition": "NOT NULL open_id",
+          "target": null
+        },
+        {
+          "name": "wechat_bindings_user_id_not_null",
+          "type": "n",
+          "definition": "NOT NULL user_id",
+          "target": null
+        },
+        {
+          "name": "wechat_bindings_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (app_id, open_id)",
+          "target": null
+        },
+        {
+          "name": "wechat_bindings_user_id_app_id_key",
+          "type": "u",
+          "definition": "UNIQUE (user_id, app_id)",
+          "target": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "wechat_bindings_pkey",
+          "definition": "CREATE UNIQUE INDEX wechat_bindings_pkey ON public.wechat_bindings USING btree (app_id, open_id)"
+        },
+        {
+          "name": "wechat_bindings_user_id_app_id_key",
+          "definition": "CREATE UNIQUE INDEX wechat_bindings_user_id_app_id_key ON public.wechat_bindings USING btree (user_id, app_id)"
+        }
+      ]
+    },
+    {
+      "name": "wechat_nonces",
+      "columns": [
+        {
+          "name": "nonce",
+          "type": "text",
+          "not_null": true,
+          "default_value": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "default_value": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "wechat_nonces_expires_at_not_null",
+          "type": "n",
+          "definition": "NOT NULL expires_at",
+          "target": null
+        },
+        {
+          "name": "wechat_nonces_nonce_not_null",
+          "type": "n",
+          "definition": "NOT NULL nonce",
+          "target": null
+        },
+        {
+          "name": "wechat_nonces_pkey",
+          "type": "p",
+          "definition": "PRIMARY KEY (nonce)",
+          "target": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "wechat_nonces_pkey",
+          "definition": "CREATE UNIQUE INDEX wechat_nonces_pkey ON public.wechat_nonces USING btree (nonce)"
         }
       ]
     },

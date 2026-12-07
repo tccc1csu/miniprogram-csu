@@ -8,3 +8,10 @@
 !src/**
 !server/
 !server/**
+!public/
+!public/**
+!deployment/
+!deployment/package-article-extension.mjs
+!extensions/
+!extensions/article-layout/
+!extensions/article-layout/**

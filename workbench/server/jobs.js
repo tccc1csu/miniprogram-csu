@@ -13,8 +13,8 @@ const departments=['office','editorial','operations','photography','art','origin
 const designRules={basic:[9,12],complex:[10,null],large:[11,13]};
 export const sites=['院网','升华网','学工网'];
 const form=z.discriminatedUnion('kind',[
- z.object({kind:z.literal('web_article'),lines:z.array(z.object({title:key,site:key.optional(),original:z.boolean(),authorId:key.optional()})).min(1).max(50),
-  reviewerIds:z.array(key).min(1).max(20),teacherId:key.optional()}),
+ z.object({kind:z.literal('web_article'),lines:z.array(z.object({title:key,site:key.optional(),sites:z.array(key).min(1).max(10).optional(),original:z.boolean(),authorId:key.optional(),authorLabel:text.max(180).optional()})).min(1).max(50),
+  reviewerIds:z.array(key).max(20).default([]),teacherId:key.optional()}),
  z.object({kind:z.literal('photo'),deadline:date,location:key,contact:key,urgentReason:text.max(1000).default('')}),
  z.object({kind:z.literal('request'),departmentId:z.enum(departments),ruleId:z.number().int().optional()}),
  z.object({kind:z.literal('design'),complexity:z.enum(['basic','complex','large'])}),
@@ -24,9 +24,14 @@ const common=z.object({title:text.min(2).max(180),deadline:date.optional(),notes
 const delivery=z.object({body:text.max(100000).default(''),fileIds:z.array(key).max(30).default([])});
 const decisionSchema=z.object({versionId:key,decision:z.enum(['approve','reject']),reason:text.max(5000).default('')});
 
-export const jobLabels={awaiting_assignment:'待派发',awaiting_submission:'待交付',content:'老师内容审校',acceptance:'待验收',returned:'已退回',archived:'已归档'};
+export const jobLabels={source_pending:'待交供稿',source_returned:'供稿退回',editorial:'采编内容审核',awaiting_assignment:'待派发',awaiting_submission:'待交付',content:'老师内容审校',acceptance:'待验收',returned:'已退回',archived:'已归档'};
 export function jobState(task){
  if(task.archive_id)return 'archived';
+ if(task.source_required){
+  if(!task.source)return 'source_pending';
+  if(task.source_review?.decision==='reject')return 'source_returned';
+  if(task.source_review?.decision!=='approve')return 'editorial';
+ }
  if(!task.assignee_id)return 'awaiting_assignment';
  if(!task.version)return 'awaiting_submission';
  if(task.reviews.some(review=>review.decision==='reject'))return 'returned';
@@ -72,16 +77,26 @@ export async function createJob(db,u,input,{now=new Date()}={}){
   const settings=await policy(tx),taskId=id();
   const deadline=base.deadline||null;
   requireThat(!deadline||new Date(deadline)>now,422,'截止或预约时间须晚于现在');
-  let department, person, rule, lines=[], reviewers=[];
+  let department, person, rule, lines=[], reviewers=[],sourceRequired=false;
   switch(data.kind){
    case 'web_article':
-    requireThat(u.role==='admin'||(internal&&u.department_id==='editorial'),403,'请由采编部或管理员发起');
+    requireThat(internal||['external','teacher'].includes(u.role),403,'此身份不能发起挂网');
+    sourceRequired=!(u.role==='admin'||internal&&u.department_id==='editorial');
     department='office';
     for(const line of data.lines){
-     if(line.original)await activePerson(tx,line.authorId||u.id,'editorial');
-     for(const site of line.site?[line.site]:sites)lines.push({...line,site,authorId:line.original?(line.authorId||u.id):null});
+     const legacyAuthor=line.authorLabel===undefined&&internal&&u.department_id==='editorial'?u.id:null;
+     const author=line.original&&(line.authorId||legacyAuthor)?await activePerson(tx,line.authorId||legacyAuthor,'editorial'):null;
+     requireThat(!sourceRequired||!line.authorId,403,'供稿署名可自由填写，内部计时人员由采编核实');
+     const label=line.authorLabel?.trim()||author?.name||(line.authorLabel===undefined&&!line.original?'转载原作者':'');
+     requireThat(label,422,'请填写网站署名（写稿人）');
+     for(const site of [...new Set(line.sites??(line.site?[line.site]:sites))]){
+      requireThat(sites.includes(site),422,'请选择支持的投稿网站');
+      lines.push({...line,site,authorLabel:label,authorId:author?.id??null});
+     }
     }
     requireThat(new Set(lines.map(l=>JSON.stringify([l.title,l.site]))).size===lines.length,422,'同一稿名和网站只能登记一次');
+    requireThat(sourceRequired||data.reviewerIds.length,422,'请选择至少一位采编审校人员');
+    requireThat(!sourceRequired||!data.reviewerIds.length&&!data.teacherId,403,'供稿审核由采编安排');
     for(const reviewer of new Set(data.reviewerIds)){
      const selected=(await tx.query("SELECT * FROM users WHERE id=$1 AND active AND (role='teacher' OR (payable AND department_id='editorial' AND role='minister'))",[reviewer])).rows[0];
      requireThat(selected,422,'请选择采编部长或指导老师');
@@ -132,17 +147,17 @@ export async function createJob(db,u,input,{now=new Date()}={}){
    await addContribution(tx,{id:taskId},settings,{person,kind:'entry',rule,
     units:rule?.units??Math.round(data.hours*10000),name:rule?.name??'人工填报'});
   }else{
-   const source=data.kind==='web_article'?'editorial':u.department_id??null;
-   await tx.query(`INSERT INTO jobs(task_id,review_mode,rule_id,complexity,source_department,teacher_id,urgent_reason)
-    VALUES($1,$2,$3,$4,$5,$6,$7)`,[taskId,!!data.teacherId,rule?.id??null,data.complexity??null,source,data.teacherId??null,data.urgentReason??'']);
+   const source=data.kind==='web_article'&&!sourceRequired?'editorial':u.department_id??null;
+   await tx.query(`INSERT INTO jobs(task_id,review_mode,rule_id,complexity,source_department,teacher_id,urgent_reason,source_required)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,[taskId,!!data.teacherId,rule?.id??null,data.complexity??null,source,data.teacherId??null,data.urgentReason??'',sourceRequired]);
   }
   if(data.kind==='photo')await tx.query('INSERT INTO bookings(task_id,location,contact) VALUES($1,$2,$3)',[taskId,data.location,data.contact]);
-  for(const [i,line] of lines.entries())await tx.query('INSERT INTO article_lines(task_id,position,title,site,original,author_id) VALUES($1,$2,$3,$4,$5,$6)',[taskId,i+1,line.title,line.site,line.original,line.authorId]);
+  for(const [i,line] of lines.entries())await tx.query('INSERT INTO article_lines(task_id,position,title,site,original,author_id,author_label) VALUES($1,$2,$3,$4,$5,$6,$7)',[taskId,i+1,line.title,line.site,line.original,line.authorId,line.authorLabel]);
   for(const reviewer of reviewers)await tx.query('INSERT INTO task_reviewers(task_id,user_id) VALUES($1,$2)',[taskId,reviewer]);
   await event(tx,taskId,u,data.kind==='work_entry'?'登记工时':'发起需求',base.notes);
-  const preferred=data.kind==='work_entry'?null:(await defaultAssignee(tx,department,data.kind)??await takeRotationTurn(tx,department));
+  const preferred=data.kind==='work_entry'||sourceRequired?null:(await defaultAssignee(tx,department,data.kind)??await takeRotationTurn(tx,department));
   if(preferred)await automaticallyAssign(tx,{id:taskId,title:base.title},preferred);
-  else await notify(tx,taskId,'created',await activeIds(tx,department),{title:base.title,message:data.kind==='work_entry'?'工作登记等待核定':'新需求待派发'});
+  else if(!sourceRequired)await notify(tx,taskId,'created',await activeIds(tx,department),{title:base.title,message:data.kind==='work_entry'?'工作登记等待核定':'新需求待派发'});
   return {id:taskId,number};
  });
 }
@@ -174,7 +189,7 @@ async function submit(tx,u,t,input){
  await attachFiles(tx,data.fileIds,t.id,u);
  const nextNeedsContent=t.review_mode&&(!t.version||t.version.phase==='content'&&t.state==='returned');
  const phase=nextNeedsContent?'content':'delivery';
- const version=id(),number=(t.version?.number??0)+1;
+ const version=id(),number=Number((await tx.query('SELECT max(number) number FROM versions WHERE task_id=$1',[t.id])).rows[0].number??0)+1;
  await tx.query('INSERT INTO versions(id,task_id,number,body,author_id,phase) VALUES($1,$2,$3,$4,$5,$6)',[version,t.id,number,data.body,u.id,phase]);
  for(const file of new Set(data.fileIds))await tx.query('INSERT INTO version_files(version_id,file_id) VALUES($1,$2)',[version,file]);
  await event(tx,t.id,u,phase==='content'?'提交待审稿件':'提交成果','第 '+number+' 版');
@@ -193,7 +208,7 @@ async function calculate(tx,t,u){
   const lines=(await tx.query('SELECT * FROM article_lines WHERE task_id=$1 ORDER BY position',[t.id])).rows;
   for(const line of lines){
    const source='稿件 '+line.position+' · '+line.title+' · '+line.site;
-   if(line.original)await add(line.author_id,'creator',1,{source,department:'editorial'});
+   if(line.original&&line.author_id)await add(line.author_id,'creator',1,{source,department:'editorial'});
    await add(t.assignee_id,'coordinator',17,{source});
   }
   const eligible=(await tx.query(`SELECT u.id FROM task_reviewers r JOIN users u ON u.id=r.user_id
@@ -255,6 +270,21 @@ export async function jobAction(db,u,taskId,action,input={}){
    requireThat(!['publication','work_entry'].includes(task.kind),409,'此任务类型不支持该操作');
    if(action==='assign'||action==='claim')await assign(tx,u,task,input,action==='claim');
    else if(action==='submit')await submit(tx,u,task,input);
+   else if(action==='editorial'){
+    requireThat(task.kind==='web_article'&&task.source_required&&canManage(u,'editorial'),403,'仅采编部长或管理员审核供稿');
+    const data=decisionSchema.parse(input);
+    requireThat(task.source?.id===data.versionId&&task.state==='editorial',409,'供稿版本或审核阶段已变化');
+    requireThat(data.decision==='approve'||data.reason,422,'退回须说明原因');
+    await tx.query('INSERT INTO reviews(id,task_id,version_id,stage,decision,reason,actor_id) VALUES($1,$2,$3,$4,$5,$6,$7)',[id(),taskId,data.versionId,'editorial',data.decision,data.reason,u.id]);
+    await event(tx,taskId,u,'采编供稿审核'+(data.decision==='approve'?'通过':'退回'),data.reason);
+    if(data.decision==='approve'){
+     if(u.role==='minister')await tx.query('INSERT INTO task_reviewers(task_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[taskId,u.id]);
+     const preferred=await defaultAssignee(tx,'office','web_article')??await takeRotationTurn(tx,'office');
+     if(preferred)await automaticallyAssign(tx,task,preferred);
+    }
+    const next=await loadTask(tx,taskId);
+    await notify(tx,taskId,'editorial:'+data.versionId,await currentRecipients(tx,next),{title:task.title,message:next.stateLabel});
+   }
    else if(['content','acceptance'].includes(action))await review(tx,u,task,input,action);
    else requireThat(false,404,'任务操作不存在');
   }
@@ -265,7 +295,7 @@ export async function jobAction(db,u,taskId,action,input={}){
 export async function workflowOptions(db,u){
  const settings=await policy(db);
  const isInternal=['member','minister','admin'].includes(u.role);
- const people=(isInternal?(await db.query(`SELECT id,name,department_id,role FROM users
+ const people=(isInternal||u.role==='teacher'?(await db.query(`SELECT id,name,department_id,role FROM users
   WHERE active AND (payable OR role='teacher') ORDER BY department_id,role,name`)).rows:[]);
  return {policy:settings,rules:await rulesFor(db,settings.version),
   departments:(await db.query('SELECT * FROM departments ORDER BY name')).rows,people,sites};

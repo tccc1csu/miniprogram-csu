@@ -62,6 +62,8 @@ entity "选区批注\nversion_annotations" as version_annotations {
   * quote : text
   * body : text
   * created_at : timestamp with time zone
+  * anchor_type : text
+  image_index : integer
 }
 entity "公开报名\nregistrations" as registrations {
   * id : text <<PK>>
@@ -91,7 +93,7 @@ versions --> tasks : (task_id)
 legend bottom
 箭头为外键依赖（指向被引用表），不是流程。
 * 非空；PK主键；FK外键。完整唯一与检查约束见数据字典。
-跨分区外键未全部显示，完整外键表列出所有80项。
+跨分区外键未全部显示，完整外键表列出所有81项。
 endlegend
 
 @enduml

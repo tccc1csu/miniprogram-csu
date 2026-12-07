@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
 import { readFile, mkdir } from 'node:fs/promises';
-export async function openDatabase({memory=false,url=process.env.DATABASE_URL,dataDir=process.env.DATA_DIR||'.data',schema=process.env.DATABASE_SCHEMA,ssl}={}) {
+export async function openDatabase({memory=false,url=process.env.DATABASE_URL,dataDir=process.env.DATA_DIR||'.data',schema=process.env.DATABASE_SCHEMA,ssl,through='008'}={}) {
  let engine,pool;
  if(url){
   if(schema&&(!/^[a-z][a-z0-9_]{0,62}$/.test(schema)||schema==='public'||schema.startsWith('pg_')))throw new Error('Invalid DATABASE_SCHEMA');
@@ -26,7 +26,8 @@ export async function openDatabase({memory=false,url=process.env.DATABASE_URL,da
   if(!existing.rows.length)await db.query('CREATE SCHEMA IF NOT EXISTS "'+schema+'"');
  }
  await db.query('CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now())');
- for(const version of ['001','002','003','004','005','006']){
+ for(const version of ['001','002','003','004','005','006','007','008']){
+  if(version>through)break;
   const sql=await readFile(new URL('./migrations/'+version+'.sql',import.meta.url),'utf8');
   await db.transaction(async tx=>{
    if(pool)await tx.query('SELECT pg_advisory_xact_lock(78246953)');

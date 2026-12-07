@@ -7,7 +7,9 @@
         "departments",
         "users",
         "sessions",
-        "request_keys"
+        "request_keys",
+        "wechat_bindings",
+        "wechat_nonces"
       ]
     ],
     "publication": [
@@ -941,6 +943,18 @@
     },
     {
       "id": "F072",
+      "source": "wechat_bindings",
+      "target": "users",
+      "name": "wechat_bindings_user_id_fkey",
+      "columns": [
+        "user_id"
+      ],
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+      "optional": false,
+      "unique": false
+    },
+    {
+      "id": "F073",
       "source": "work_entries",
       "target": "users",
       "name": "work_entries_person_id_fkey",
@@ -952,7 +966,7 @@
       "unique": false
     },
     {
-      "id": "F073",
+      "id": "F074",
       "source": "work_entries",
       "target": "labor_rules",
       "name": "work_entries_rule_id_fkey",
@@ -964,7 +978,7 @@
       "unique": false
     },
     {
-      "id": "F074",
+      "id": "F075",
       "source": "work_entries",
       "target": "tasks",
       "name": "work_entries_task_id_fkey",
@@ -976,7 +990,7 @@
       "unique": true
     },
     {
-      "id": "F075",
+      "id": "F076",
       "source": "workflow_policy",
       "target": "users",
       "name": "workflow_policy_updated_by_fkey",
@@ -988,7 +1002,7 @@
       "unique": false
     },
     {
-      "id": "F076",
+      "id": "F077",
       "source": "worklogs",
       "target": "departments",
       "name": "worklogs_department_id_fkey",
@@ -1000,7 +1014,7 @@
       "unique": false
     },
     {
-      "id": "F077",
+      "id": "F078",
       "source": "worklogs",
       "target": "labor_rules",
       "name": "worklogs_rule_id_fkey",
@@ -1012,7 +1026,7 @@
       "unique": false
     },
     {
-      "id": "F078",
+      "id": "F079",
       "source": "worklogs",
       "target": "workflow_policy",
       "name": "worklogs_rule_version_fkey",
@@ -1024,7 +1038,7 @@
       "unique": false
     },
     {
-      "id": "F079",
+      "id": "F080",
       "source": "worklogs",
       "target": "tasks",
       "name": "worklogs_task_id_fkey",
@@ -1036,7 +1050,7 @@
       "unique": false
     },
     {
-      "id": "F080",
+      "id": "F081",
       "source": "worklogs",
       "target": "users",
       "name": "worklogs_user_id_fkey",

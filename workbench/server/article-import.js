@@ -27,6 +27,13 @@ export function parseArticle(html,url){
  requireThat(previewHtml.length<=600000&&body.length<=100000,422,'文章超出预览大小限制，请精简后导入');
  return {url,previewHtml,body};
 }
+export function prepareArticle(value){
+ requireThat(typeof value==='string'&&value.length>0&&value.length<=600000,422,'排版 HTML 最多 600 KB，请精简后导入');
+ const previewHtml=cleanPreview(value),body=articleText({preview_html:previewHtml});
+ requireThat(body.trim()||previewHtml.includes('<img'),422,'未找到可审阅的文字或图片');
+ requireThat(body.length<=100000,422,'正文最多100000字，请精简后导入');
+ return {previewHtml,body};
+}
 export async function importArticle(value,{fetcher=fetch}={}){
  let url=articleUrl(value);
  const signal=AbortSignal.timeout(12000);

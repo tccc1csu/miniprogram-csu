@@ -12,17 +12,17 @@ config({path:path.join(root,'.env'),quiet:true});
 const envId='tccc-qncmzx-d0gxalbv77f0dae9f';
 const service='youth-media-workbench';
 const stage=await mkdtemp(path.join(tmpdir(),'youth-media-cloudrun-'));
-for(const entry of ['Dockerfile','.dockerignore','package.json','package-lock.json','index.html','vite.config.js','server','src']){
+for(const entry of ['Dockerfile','.dockerignore','package.json','package-lock.json','index.html','vite.config.js','server','src','public']){
  await cp(path.join(root,entry),path.join(stage,entry),{recursive:true});
 }
+await cp(path.join(root,'deployment','package-article-extension.mjs'),path.join(stage,'deployment','package-article-extension.mjs'));
+await cp(path.join(root,'..','extensions','article-layout'),path.join(stage,'extensions','article-layout'),{recursive:true});
 console.log('Cloud Run package:',stage);
 if(process.argv.includes('--package-only'))process.exit(0);
 
 function getSetting(name){
  if(process.env[name])return process.env[name];
- if(process.platform!=='win32')return undefined;
- return execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',
-  '[Environment]::GetEnvironmentVariable(\''+name+'\',\'User\')'],{encoding:'utf8',windowsHide:true}).trim();
+ return undefined;
 }
 
 const runtime=JSON.parse(await readFile(path.join(root,'.data','cloud-runtime.json'),'utf8'));
@@ -62,6 +62,7 @@ const existing=await queryCloud(['cloudrun','detail','--service-name',service]);
 const vars={...JSON.parse(existing.ServerConfig?.EnvParams||'{}'),
  DATABASE_PROVIDER:'cloudbase-http',CLOUDBASE_ENV_ID:envId,CLOUDBASE_APIKEY:runtime.key,JOB_TRIGGER_TOKEN:runtime.jobToken,
  BOOTSTRAP_ADMIN_USERNAME:bootstrap.username,BOOTSTRAP_ADMIN_PASSWORD:bootstrap.password};
+try{Object.assign(vars,JSON.parse(await readFile(path.join(root,'.data','wechat-runtime.json'),'utf8')));}catch(error){if(error.code!=='ENOENT')throw error;}
 // Explicitly retire the unsupported TCP driver while preserving unrelated existing settings.
 for(const key of ['DATABASE_URL','DATABASE_URL_POOL','DATABASE_SCHEMA','DATABASE_CA'])delete vars[key];
 for(const key of ['APP_ORIGIN','NOTIFICATION_ENDPOINT','NOTIFICATION_TOKEN'])if(process.env[key])vars[key]=process.env[key];

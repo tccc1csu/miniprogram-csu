@@ -33,3 +33,5 @@ python -X utf8 docs/tools/check_current_documents.py
 ~~~
 
 图渲染需要Java、PlantUML和完整Graphviz；大图使用PlantUML的DOT模式，内置的精简dot不包含neato布局插件。PDF导出需要Python的reportlab与svglib，检查需要PyMuPDF；可用pip安装reportlab<5、svglib、pymupdf。Windows默认嵌入微软雅黑；其他平台向export_erd_pdf.py传入--font及--bold-font中文TrueType字体。输出含PNG、SVG及单页矢量PDF，提交时同时更新图源和产物。首次生成后应先渲染并导出PDF，再执行完整校验；重建不连接生产数据库。
+
+最新修订：[审核、采编、微信关联和HTML排版批注](implementation/08-review-layout.md)，包括当前001–008数据模型、部署证据与未测边界。

@@ -134,7 +134,7 @@ Page({
   async setTeachers() {
     const teacherIds = [this.data.teachers[this.data.teacher1Index]?.id, this.data.teachers[this.data.teacher2Index]?.id];
     if (!teacherIds[0] || !teacherIds[1] || teacherIds[0] === teacherIds[1]) return this.setData({ error: '请选择两位不同的指导老师' });
-    await this.run(() => api.request('/tasks/' + this.data.id + '/teachers', 'PUT', { teacherIds }));
+    await this.run(() => api.request('/tasks/' + this.data.id + '/teachers', 'PUT', { teacherIds,reason:(this.data.form.routeReason||'').trim(),expectedTeacherIds:[this.data.task.teacher1_id,this.data.task.teacher2_id],expectedVersionId:this.data.task.version?.id??null }));
   },
   async review(stage, decision) {
     const version = stage === 'editorial' ? this.data.task.source : this.data.task.version;

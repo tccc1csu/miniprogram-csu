@@ -94,7 +94,8 @@ function TaskDetail({taskId,user,version,refresh,publicTask}){
   ||['teacher1','teacher2'].includes(t.state)&&t[t.state+'_id']===user.id;
  const maySource=t.source_required&&['source_pending','source_returned'].includes(t.state)&&(user.role==='external'||user.role==='admin');
  const maySubmit=executor&&['awaiting_submission','returned','internal'].includes(t.state),mayAssign=manager&&['awaiting_assignment','awaiting_submission'].includes(t.state),mayPublish=executor&&t.state==='awaiting_publish';
- const mayChangeTeachers=manager&&['internal','teacher1','teacher2','returned'].includes(t.state);
+ const currentTeacher=user.role==='teacher'&&['teacher1','teacher2'].includes(t.state)&&t[t.state+'_id']===user.id;
+ const mayChangeTeachers=(manager||currentTeacher)&&['internal','teacher1','teacher2','returned'].includes(t.state);
  const choices=people.data?.people||[];
  const ops=choices.filter(p=>p.department_id==='operations');
  const teachers=choices.filter(p=>p.role==='teacher');
@@ -118,8 +119,8 @@ function TaskDetail({taskId,user,version,refresh,publicTask}){
  await done('source',{body:d.get('body'),previewUrl:d.get('preview')||'',previewHtml:d.get('previewHtml'),fileIds},'供稿已提交采编审核');setSelected(null);
  }}><ManuscriptFields source initialBody={versions.find(v=>v.phase==='source')?.body} initialHtml={versions.find(v=>v.phase==='source')?.preview_html}/></ActionForm></Dialog>}
  {mode==='teachers'&&<Dialog title="调整两审老师" onClose={()=>setMode('')}><Feedback pending={people.pending} error={people.error}/>{people.data&&<ActionForm label="保存两审老师" onSubmit={async d=>{
- await api('/tasks/'+taskId+'/teachers',setBody('PUT',{teacherIds:[d.get('teacher1'),d.get('teacher2')]}));setMode('');setNotice('两审老师已更新');refresh();
- }}><TeacherFields teachers={teachers} ids={teacherIds} lockFirst={t.state==='teacher2'}/></ActionForm>}</Dialog>}
+ await api('/tasks/'+taskId+'/teachers',setBody('PUT',{teacherIds:[d.get('teacher1'),d.get('teacher2')],reason:d.get('reason'),expectedTeacherIds:teacherIds,expectedVersionId:t.version?.id??null}));setMode('');setNotice('两审老师已更新');refresh();
+ }}><TeacherFields teachers={teachers} ids={teacherIds} lockFirst={t.state==='teacher2'} lockSecond={currentTeacher&&t.state==='teacher1'}/><label>改派原因<textarea name="reason" required maxLength={2000} placeholder="例如：本稿应由负责此事项的老师审核"/></label><p className="subtle">保留稿件、内审结果和批注；已通过的审核阶段不可改派。</p></ActionForm>}</Dialog>}
  {mode==='assign'&&<Dialog title="安排排版" onClose={()=>setMode('')}><Feedback pending={people.pending} error={people.error}/>{people.data&&<ActionForm label="确认派发" onSubmit={d=>done('assign',{assigneeId:d.get('member'),reviewerIds:[d.get('reviewer1'),d.get('reviewer2')],teacherIds:[d.get('teacher1'),d.get('teacher2')],remember:d.has('remember'),rememberReviewers:d.has('rememberReviewers')},'已安排排版')}><label>承接人<select required name="member" defaultValue={t.assignee_id||''}><option value="">请选择成员</option>{ops.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><div className="form-grid">{[1,2].map(i=><label key={i}>审校部长 {i}<select required name={'reviewer'+i} defaultValue={t.reviewers?.[i-1]?.id||''}><option value="">请选择部长</option>{ops.filter(p=>p.role==='minister').map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>)}</div>
  <TeacherFields teachers={teachers} ids={teacherIds}/>
  <label className="check"><input name="rememberReviewers" type="checkbox"/>设为默认内审部长组合</label>

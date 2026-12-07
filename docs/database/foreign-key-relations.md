@@ -1,6 +1,6 @@
 # 当前外键关系
 
-以下80项来自实际迁移后的pg_constraint。复合外键保持列顺序，不能拆成无约束的普通关联。
+以下81项来自实际迁移后的pg_constraint。复合外键保持列顺序，不能拆成无约束的普通关联。
 
 | 来源表 | 目标表 | 完整约束 |
 | --- | --- | --- |
@@ -75,6 +75,7 @@
 | version_files | versions | FOREIGN KEY (version_id) REFERENCES versions(id) |
 | versions | users | FOREIGN KEY (author_id) REFERENCES users(id) |
 | versions | tasks | FOREIGN KEY (task_id) REFERENCES tasks(id) |
+| wechat_bindings | users | FOREIGN KEY (user_id) REFERENCES users(id) |
 | work_entries | users | FOREIGN KEY (person_id) REFERENCES users(id) |
 | work_entries | labor_rules | FOREIGN KEY (rule_id) REFERENCES labor_rules(id) |
 | work_entries | tasks | FOREIGN KEY (task_id) REFERENCES tasks(id) |

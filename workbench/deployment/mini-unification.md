@@ -1,6 +1,6 @@
 # 小程序与网页统一部署、页面去留和回退
 
-更新日期：2026-11-27。根目录是原生小程序，`workbench/` 是网页、唯一业务 API、关系数据库迁移、测试与 Spec Kit 文档。根目录 `cloudfunctions/api` 与课程 `docs/` 保留为历史参考，不是新版后端，也不应随新版部署。
+更新日期：2026-12-07。根目录是原生小程序，`workbench/` 是网页、唯一业务 API、关系数据库迁移、测试与 Spec Kit 文档。根目录 `cloudfunctions/api` 与课程 `docs/` 保留为历史参考，不是新版后端，也不应随新版部署。
 
 ## 当前云端拓扑
 
@@ -34,13 +34,15 @@ CloudBase 云托管 /api/v1 → 新环境 PG HTTPS/RPC + 私有对象存储
 ## 小程序部署
 
 1. 在微信开发者工具导入**仓库根目录**，核对 `project.config.json` 的 AppID 和 `miniprogram/config.js` 的环境及固定上游。
-2. 仅部署 `cloudfunctions/workbenchGateway`。配置在根 `cloudbaserc.json`：Nodejs24.11、`index.main`、256 MB、超时 60 秒，无第三方依赖。使用已登录的 CloudBase CLI：
+2. 仅部署 `cloudfunctions/workbenchGateway`。配置在根 `cloudbaserc.json`：Nodejs24.11、`index.main`、256 MB、超时 60 秒，使用wx-server-sdk4.0.2读取可信微信上下文；Node24需先在函数目录执行npm ci --omit=dev后打包node_modules，关闭云端依赖安装。使用已登录的 CloudBase CLI：
 
    ```powershell
    tcb fn deploy workbenchGateway -e cloud1-d2gd4994t925d1435
    ```
 
-3. 编译后使用既有网页账号登录。旧账号不会被自动迁移或根据姓名合并。不要上传旧 `api`、运行旧初始化/重置脚本，或调用旧 `uploadCloudFunction.sh`。
+   微信关联需在云托管与网关注入相同WECHAT_GATEWAY_SECRET及实际WECHAT_APP_ID。仅服务端保存；本机忽略文件workbench/.data/wechat-runtime.json供两个部署脚本合并，不能提交或贴聊天。执行workbench/deployment/deploy-gateway.mjs保留原配置并发布网关。仅有旧代码或只配一端时微信关联不可用。
+
+3. 编译后使用既有网页账号登录。在“我的”确认账号密码后可关联当前微信，登录页提供已关联微信快捷登录。旧账号不会被自动迁移或根据姓名合并。不要上传旧 `api`、运行旧初始化/重置脚本，或调用旧 `uploadCloudFunction.sh`。
 4. 检查首页/协作广场/我的、六类业务、权限、附件与工时。手机单文件上限 3 MiB；网页上限 12 MiB。附件从任务详情提交，失败保留补交入口。写操作超时先刷新核对，不自动重试。
 5. 微信体验版上传、真机验证、审核和正式发布需在微信平台单独完成。本次未提交微信正式版审核。
 
@@ -72,3 +74,5 @@ node deployment/deploy-cloudbase.mjs --package-only
 - 本机原小程序改动已备份于原工作区 `.data/backups/mini-before-unification-20261127`；原始开发目录没有被 reset。
 
 微信机器人/订阅消息尚未接通。站内通知可用，不能将站内事件当微信群已送达。
+
+2026-12-07补充：真实开发者工具云上下文已完成绑定/快捷登录/解绑，手机真机仍待验收。HTML排版精细批注以Web为主，交稿人安装[扩展](../../extensions/article-layout/README.md)，老师无需安装。网关依赖审计及当前测试边界见[本轮记录](../../docs/implementation/08-review-layout.md)。

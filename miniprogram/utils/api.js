@@ -17,7 +17,7 @@ async function gateway(input) {
   catch (error) { if (error instanceof Error && error.status) throw error; throw new Error(error?.message || '云端连接失败，请检查网络后刷新核对'); }
 }
 async function request(path, method = 'GET', data) {
-  const token = path === '/auth/login' ? '' : session();
+  const token = ['/auth/login','/auth/wechat/login'].includes(path) ? '' : session();
   if (config.transport === 'gateway') return gateway({ path, method, data, token });
   const result = await new Promise((resolve, reject) => wx.request({ url: config.origin + '/api/v1' + path, method, data, header: { 'X-Client': 'miniprogram', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, timeout: 60000, success: resolve, fail: reject }));
   return handleResponse(result);

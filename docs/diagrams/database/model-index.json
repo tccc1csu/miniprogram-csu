@@ -1,7 +1,7 @@
 {
-  "tables": 39,
-  "columns": 220,
-  "foreignKeys": 80,
+  "tables": 41,
+  "columns": 230,
+  "foreignKeys": 81,
   "groups": {
     "organization": [
       "组织身份",
@@ -9,7 +9,9 @@
         "departments",
         "users",
         "sessions",
-        "request_keys"
+        "request_keys",
+        "wechat_bindings",
+        "wechat_nonces"
       ]
     ],
     "publication": [
