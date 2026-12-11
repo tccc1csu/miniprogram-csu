@@ -45,6 +45,7 @@ test('兄弟供稿先采编审核，待审不能派发，退回重交后只入�
  const second=await call('external','post',`/tasks/${t.id}/source`,{body:'补充后的新闻稿'},201);
  await call('editor','post',`/tasks/${t.id}/actions/editorial`,{versionId:second.id,decision:'approve'});
  await call('editor','post',`/tasks/${t.id}/actions/editorial`,{versionId:second.id,decision:'approve'},409);
+ assert.equal((await db.query("SELECT * FROM outbox WHERE task_id=$1 AND event=$2 AND recipient_id='external'",[t.id,'source-approved:'+second.id])).rows.length,1);
  await call('office','post',`/tasks/${t.id}/actions/assign`,{assigneeId:'office2'});
  await call('office2','post',`/tasks/${t.id}/actions/submit`,{body:'两个网站完成'});
  const d=await call('editor','get',`/tasks/${t.id}`);assert.equal(d.task.version.number,3);assert.equal(d.task.state,'acceptance');
@@ -52,6 +53,26 @@ test('兄弟供稿先采编审核，待审不能派发，退回重交后只入�
  assert.equal((await db.query('SELECT * FROM archives WHERE task_id=$1',[t.id])).rows.length,1);
  assert.equal((await db.query("SELECT * FROM worklogs WHERE task_id=$1 AND kind='creator'",[t.id])).rows.length,0);
  const outside=await call('external','get',`/tasks/${t.id}`);assert.equal(outside.lines[0].author_name,'学生会张同学');assert.deepEqual(outside.contributions,[]);
+});
+test('采编通过通知发起人，办公部无部长时提醒干事，管理员代审工时记入采编部长',async()=>{
+ const t=await call('external','post','/tasks',{kind:'web_article',title:'代审归属场景',lines:[{title:'青志部新闻',sites:['院网'],original:true,authorLabel:'青志部同学'}]},201);
+ const v=await call('external','post',`/tasks/${t.id}/source`,{body:'待代审稿件'},201);
+ await db.query("UPDATE users SET active=false WHERE id='office'");
+ try{
+  await call('admin','post',`/tasks/${t.id}/actions/editorial`,{versionId:v.id,decision:'approve'});
+ }finally{
+  await db.query("UPDATE users SET active=true WHERE id='office'");
+ }
+ assert.equal((await call('editor','get',`/tasks/${t.id}`)).task.state,'awaiting_assignment');
+ assert.ok((await db.query('SELECT 1 FROM outbox WHERE task_id=$1 AND event=$2 AND recipient_id=$3',[t.id,'editorial:'+v.id,'office2'])).rows.length);
+ assert.ok((await db.query("SELECT 1 FROM outbox WHERE task_id=$1 AND event=$2 AND recipient_id='external'",[t.id,'source-approved:'+v.id])).rows.length);
+ assert.ok((await db.query("SELECT 1 FROM events WHERE task_id=$1 AND action LIKE '管理员代审%' AND detail='采编部部长'",[t.id])).rows.length);
+ await call('office','post',`/tasks/${t.id}/actions/assign`,{assigneeId:'office2'});
+ await call('office2','post',`/tasks/${t.id}/actions/submit`,{body:'已挂网'});
+ const d=await call('office','get',`/tasks/${t.id}`);
+ await call('office','post',`/tasks/${t.id}/actions/acceptance`,{versionId:d.task.version.id,decision:'approve'});
+ const logs=(await db.query("SELECT * FROM worklogs WHERE task_id=$1 AND kind='reviewer'",[t.id])).rows;
+ assert.equal(logs.length,1);assert.equal(logs[0].user_id,'editor');
 });
 function signed(user,method,path,body={},identityValue={appId,openId}){const identity=Buffer.from(JSON.stringify(identityValue)).toString('base64url'),time=String(Date.now()),nonce=randomUUID();const signature=createHmac('sha256',secret).update(identityMessage({method:method.toUpperCase(),path,token:tokens.get(user)||'',identity,time,nonce,body})).digest('hex');return {'X-WX-Identity':identity,'X-WX-Time':time,'X-WX-Nonce':nonce,'X-WX-Signature':signature};}
 test('微信绑定必须可信签名及密码，一微信一账号，防重放，失效账号不可登录',async()=>{

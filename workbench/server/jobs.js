@@ -197,6 +197,15 @@ async function submit(tx,u,t,input){
  await notify(tx,t.id,'version:'+version,await currentRecipients(tx,next),{title:t.title,message:next.stateLabel});
 }
 
+async function creditEditorialReview(tx,taskId,u){
+ if(u.role==='minister')return tx.query('INSERT INTO task_reviewers(task_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[taskId,u.id]);
+ const credited=await defaultAssignee(tx,'editorial','web_article')
+  ??(await tx.query("SELECT id,name FROM users WHERE role='minister' AND department_id='editorial' AND active AND payable ORDER BY id LIMIT 1")).rows[0];
+ if(!credited)return event(tx,taskId,u,'管理员代审 · 采编部无可计酬部长，审核工时未计');
+ await tx.query('INSERT INTO task_reviewers(task_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[taskId,credited.id]);
+ await event(tx,taskId,u,'管理员代审 · 审核工时记入采编部长',credited.name);
+}
+
 async function calculate(tx,t,u){
  const settings=await policy(tx,t.config_version);
  const rules=new Map((await rulesFor(tx,settings.version)).map(rule=>[rule.id,rule]));
@@ -278,12 +287,15 @@ export async function jobAction(db,u,taskId,action,input={}){
     await tx.query('INSERT INTO reviews(id,task_id,version_id,stage,decision,reason,actor_id) VALUES($1,$2,$3,$4,$5,$6,$7)',[id(),taskId,data.versionId,'editorial',data.decision,data.reason,u.id]);
     await event(tx,taskId,u,'采编供稿审核'+(data.decision==='approve'?'通过':'退回'),data.reason);
     if(data.decision==='approve'){
-     if(u.role==='minister')await tx.query('INSERT INTO task_reviewers(task_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[taskId,u.id]);
+     await creditEditorialReview(tx,taskId,u);
      const preferred=await defaultAssignee(tx,'office','web_article')??await takeRotationTurn(tx,'office');
      if(preferred)await automaticallyAssign(tx,task,preferred);
     }
     const next=await loadTask(tx,taskId);
-    await notify(tx,taskId,'editorial:'+data.versionId,await currentRecipients(tx,next),{title:task.title,message:next.stateLabel});
+    const recipients=await currentRecipients(tx,next);
+    if(data.decision==='approve'&&next.state==='awaiting_assignment'&&!recipients.length)recipients.push(...await activeIds(tx,'office','member'));
+    await notify(tx,taskId,'editorial:'+data.versionId,recipients,{title:task.title,message:next.stateLabel});
+    if(data.decision==='approve')await notify(tx,taskId,'source-approved:'+data.versionId,[task.creator_id],{title:task.title,message:'采编审核通过，已转办公部挂网'});
    }
    else if(['content','acceptance'].includes(action))await review(tx,u,task,input,action);
    else requireThat(false,404,'任务操作不存在');
