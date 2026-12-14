@@ -1,12 +1,13 @@
 import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
 import { readFile, mkdir } from 'node:fs/promises';
-export async function openDatabase({memory=false,url=process.env.DATABASE_URL,dataDir=process.env.DATA_DIR||'.data',schema=process.env.DATABASE_SCHEMA,ssl,through='008'}={}) {
+export async function openDatabase({memory=false,url=process.env.DATABASE_URL,dataDir=process.env.DATA_DIR||'.data',schema=process.env.DATABASE_SCHEMA,ssl,through='008',poolMax=Number(process.env.DATABASE_POOL_MAX||5)}={}) {
  let engine,pool;
  if(url){
+  if(!Number.isInteger(poolMax)||poolMax<1||poolMax>20)throw new Error('Invalid DATABASE_POOL_MAX');
   if(schema&&(!/^[a-z][a-z0-9_]{0,62}$/.test(schema)||schema==='public'||schema.startsWith('pg_')))throw new Error('Invalid DATABASE_SCHEMA');
   const sslOption=ssl===undefined?(process.env.DATABASE_CA?{ca:process.env.DATABASE_CA}:undefined):ssl;
-  pool=new pg.Pool({connectionString:url,max:5,connectionTimeoutMillis:10000,
+  pool=new pg.Pool({connectionString:url,max:poolMax,connectionTimeoutMillis:10000,
    ...(schema?{options:'-c search_path='+schema}:{}),
    ...(sslOption?{ssl:sslOption}:{})
   });engine=pool;
@@ -14,7 +15,7 @@ export async function openDatabase({memory=false,url=process.env.DATABASE_URL,da
  else {if(!memory)await mkdir(dataDir,{recursive:true});engine=new PGlite(memory?undefined:dataDir+'/postgres');await engine.waitReady;}
  const wrap=x=>({query:(sql,values=[])=>x.query(sql,values),script:sql=>pool?x.query(sql):x.exec(sql)});
  let tail=Promise.resolve();
- const db={...wrap(engine),async transaction(fn){
+ const db={provider:pool?'postgres':'pglite',...wrap(engine),async transaction(fn){
    // Serialize this application's transactions; row locks protect other PostgreSQL connections too.
    const previous=tail;let release;tail=new Promise(r=>release=r);await previous;
    try{if(pool){const c=await pool.connect();try{await c.query('BEGIN');const result=await fn(wrap(c));await c.query('COMMIT');return result;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}

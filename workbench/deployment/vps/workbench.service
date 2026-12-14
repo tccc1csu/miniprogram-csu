@@ -1,0 +1,24 @@
+[Unit]
+Description=Youth Media Workbench private acceptance copy
+After=network.target postgresql.service
+Requires=postgresql.service
+[Service]
+Type=simple
+User=workbench
+Group=workbench
+WorkingDirectory=/opt/workbench/current
+EnvironmentFile=/etc/workbench/workbench.env
+ExecStart=/usr/bin/node --max-old-space-size=512 server/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/workbench
+MemoryMax=900M
+TasksMax=100
+[Install]
+WantedBy=multi-user.target

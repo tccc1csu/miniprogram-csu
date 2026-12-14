@@ -1,5 +1,7 @@
 # CloudBase 云托管运行与交付
 
+2026-12-14 状态更新：已在阿里云部署私有验收副本，详见 [阿里云部署与切换](vps/README.md)。当前腾讯数据接口报 DATABASE_RESOURCE_ISOLATED、旧站返回 503 / SERVICE_FORBIDDEN，以下云端成功验收均为所标日期的历史结果。阿里云目前恢复的是 12 月 9 日备份，尚未完成最终同步、备案域名和小程序切换。
+
 环境 `tccc-qncmzx-d0gxalbv77f0dae9f`，服务 `youth-media-workbench`，版本 **008，100% 流量**。
 
 访问：https://youth-media-workbench-352447-7-1459171011.sh.run.tcloudbase.com

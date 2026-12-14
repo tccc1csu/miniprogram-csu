@@ -13,7 +13,8 @@
     "prebuild": "node deployment/package-article-extension.mjs",
     "build": "vite build",
     "test:layout": "node tests/article-layout-browser.mjs",
-    "test": "node --test --test-concurrency=1 tests/workflow.test.js tests/center.test.js tests/refinements.test.js tests/review-routing.test.js && node tests/mobile-unification.mjs",
+    "test": "node --test --test-concurrency=1 tests/workflow.test.js tests/center.test.js tests/refinements.test.js tests/review-routing.test.js tests/vps-migration.test.js && node tests/mobile-unification.mjs",
+    "test:migration": "node --test tests/vps-migration.test.js",
     "test:mobile": "node tests/mobile-unification.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:cloud:acceptance": "node tests/cloud-acceptance.mjs"

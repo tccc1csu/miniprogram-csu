@@ -1,0 +1,13 @@
+[Unit]
+Description=Youth Media Workbench PostgreSQL and attachment backup
+After=postgresql.service
+[Service]
+Type=oneshot
+User=workbench
+Group=workbench
+ExecStart=/bin/bash /opt/workbench/current/deployment/vps/backup.sh
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/workbench/backups
