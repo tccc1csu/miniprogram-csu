@@ -1,43 +1,41 @@
 # 青年传媒中心工作台
 
-**腾讯云 CloudBase 在线预览：[打开青年传媒中心工作台](https://youth-media-workbench-352447-7-1459171011.sh.run.tcloudbase.com)**
+## 快速访问
 
-> **指导老师体验账号**
->
-> - 一审与网页批注账号 **teacher**
-> - 二审账号 **teacher2**
-> - 共用密码 **Youth-Gd6gCQ8wI9BB!**
-> - 全中心任务与报表 **demo-admin**
->
-> 这些是公开验收账号，访客可能修改验收数据。请勿录入真实稿件、个人信息或业务资料。
+**网页端**
+[打开腾讯云 CloudBase 工作台](https://youth-media-workbench-352447-7-1459171011.sh.run.tcloudbase.com)
 
-当前可直接访问的预览站部署在腾讯云 CloudBase。微信扫码进入小程序（访问资格以小程序成员配置为准）：
+**微信小程序端**
+使用微信扫码进入小程序，访问资格以小程序成员配置为准。
 
 <img src="docs/assets/experience-qrcode.png" alt="青年传媒中心小程序码" width="180" />
 
-网页集中管理，手机随手办理。两端共用账号、任务、版本、审校、附件、自动归档和工时；本机关闭后，云端仍独立运行。
+## 测试账号与密码
 
-## 测试账户
+**网页和小程序的云端测试账号共用密码 Youth-Gd6gCQ8wI9BB!**
 
-网页与小程序使用下表云端验收账户，覆盖六部门与主要审核身份。所有数据用于功能验收，不用于真实结算。
+可用不同身份体验各岗位功能。demo-admin 可查看全中心任务与报表，minister 和 member 可体验部门分配与办理，teacher 和 teacher2 可体验一审批注与独立二审，external 可体验外部供稿和进度查看。
 
-| 部门 | 部长账户 | 干事账户 |
+| 部门 | 部长账号 | 干事账号 |
 | --- | --- | --- |
-| 运营部 | `minister`、`minister2` | `member`、`member2` |
-| 办公部 | `office` | `office2` |
-| 采编部 | `editor`、`editor2` | `writer` |
-| 摄制部 | `photo` | `photo2`、`photo3` |
-| 美编部 | `art` | `art2` |
-| 原创部 | `original` | `original2` |
+| 运营部 | minister、minister2 | member、member2 |
+| 办公部 | office | office2 |
+| 采编部 | editor、editor2 | writer |
+| 摄制部 | photo | photo2、photo3 |
+| 美编部 | art | art2 |
+| 原创部 | original | original2 |
 
-| 其他身份 | 账户 |
+| 其他身份 | 账号 |
 | --- | --- |
-| 一审／二审指导老师 | `teacher`／`teacher2` |
-| 外部组织 | `external`、`external2` |
-| 验收管理员 | `demo-admin` |
+| 一审／二审指导老师 | teacher／teacher2 |
+| 外部组织 | external、external2 |
+| 验收管理员 | demo-admin |
 
-具体任务与验收路径见[云端验收指南](workbench/deployment/acceptance-guide.md)。本地开发执行 `npm run db:seed` 后，默认演示密码为 `Youth2026!`（可由 `DEMO_PASSWORD` 覆盖），本地管理员名为 `admin`；**该密码不适用于云端**。
+这些是公开验收账号，其他访客也可能登录并修改验收数据。请勿录入真实稿件、个人信息或业务资料。
 
+具体任务与验收路径见[云端验收指南](workbench/deployment/acceptance-guide.md)。本地执行 npm run db:seed 后的默认演示密码为 Youth2026!，可由 DEMO_PASSWORD 覆盖；本地管理员名为 admin。该本地密码不适用于云端。
+
+网页集中管理，手机随手办理。两端共用账号、任务、版本、审校、附件、自动归档和工时。本机关闭后，云端仍独立运行。
 ## 功能
 
 - 六部门协作：推文、采编办公、摄影预约、设计、部门需求及例外工作登记。
